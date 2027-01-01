@@ -75,6 +75,8 @@
     return n;
   };
   function moveClimber() {
+    const ring = $('.dayring');
+    ring.style.setProperty('--p', doneCount() / Math.max(1, S.habits.length)); $('span', ring).textContent = doneCount();
     $$('#garden .bloomer').forEach((f, i) => f.classList.toggle('on', i < doneCount()));
   }
   const applyTime = () => { document.documentElement.dataset.time = time(); };
@@ -533,7 +535,9 @@
     render(true);
   }
   const MAIN = ['Today', 'Homework', 'Events', 'Health'];
-  $('#tabs').innerHTML = names.map(n => `<button data-v="${n}" class="${MAIN.includes(n) ? 'main' : 'extra'}">${ICON[n]}<span>${n}</span></button>`).join('')
+  const applyRail = () => { document.body.classList.toggle('wide', !!S.wide); $('.widen').setAttribute('aria-expanded', !!S.wide); };
+  applyRail();
+  $('#tabs').innerHTML = names.map(n => `<button data-v="${n}" data-tip="${n}" aria-label="${n}" class="${MAIN.includes(n) ? 'main' : 'extra'}">${ICON[n]}<span>${n}</span></button>`).join('')
     + `<button id="more" aria-expanded="false">${ICON.More}<span>More</span></button>`;
   const openMore = on => { document.body.classList.toggle('more-open', on); $('#more').setAttribute('aria-expanded', on); };
   addEventListener('click', e => { if (!e.target.closest('.side')) openMore(false); });
@@ -592,6 +596,8 @@
     takeout: () => { const a = +prompt(`How much to take out? You have ${S.currency}${S.saved.toLocaleString('en-US')}.`); if (a > 0) S.saved = Math.max(0, S.saved - a); },
     delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; },
     nospend: d => { const i = S.nospend.indexOf(d.v); i < 0 ? S.nospend.push(d.v) : S.nospend.splice(i, 1); },
+    home: () => { go('Today'); return false; },
+    widen: () => { S.wide = !S.wide; applyRail(); save(); setTimeout(movePill, 380); return false; },
     approve: d => { if (S.approved[d.v]) delete S.approved[d.v]; else S.approved[d.v] = true; },
     hw: d => { if (S.hwDone[d.v]) delete S.hwDone[d.v]; else S.hwDone[d.v] = true; },
     delhw: d => { S.homework = S.homework.filter(h => h.id !== d.v); },

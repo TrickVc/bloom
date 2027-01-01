@@ -639,3 +639,38 @@ dialog.evsheet { margin: auto; }
 .lock-card input { width: 100%; min-width: 0; font-size: 16px; text-align: center; }
 .lock-msg { min-height: 1.4em; font-size: 13px; font-weight: 700; }
 body:has(.lock) .side { display: none; }
+
+/* sidebar: a slim floating rail that opens to show names */
+.brand i { font-style: normal; width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 16px; background: linear-gradient(145deg, #ff9d8a, #e4587e); color: #fff; font-size: 22px; font-weight: 700; box-shadow: 0 8px 16px -8px #e4587e; }
+.brand p { line-height: 1.05; }
+.quick, .dayring, .widen { border: 0; color: inherit; position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.quick svg, .widen svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.quick { height: 46px; border-radius: 40px; background: linear-gradient(145deg, #ffc1d5, #f4a3bd); color: #4a1730; font-weight: 700; box-shadow: 0 10px 20px -10px #e4587e; }
+.dayring { width: 46px; height: 46px; border-radius: 50%; align-self: center; background: radial-gradient(closest-side, var(--solid) 72%, transparent 74% 100%), conic-gradient(#e4587e calc(var(--p, 0) * 1turn), rgba(140,140,170,.28) 0); color: var(--solid-ink); }
+.dayring span { font-weight: 800; font-size: 15px; } .dayring i { display: none; }
+.widen { height: 28px; border-radius: 20px; background: none; opacity: .6; } .widen:hover { opacity: 1; }
+.widen svg { transition: rotate .35s; } body.wide .widen svg { rotate: 180deg; }
+
+@media (min-width: 901px) {
+  .side { width: 78px; display: flex; flex-direction: column; gap: 10px; padding: 14px 10px; overflow: visible; max-height: calc(100vh - 44px); transition: width .35s var(--spring), opacity .5s; }
+  main { margin-left: 122px; transition: margin-left .35s, opacity .5s; }
+  .side .brand { display: flex; justify-content: center; align-items: center; gap: 10px; padding: 0 0 12px; margin: 0; }
+  .brand p, .quick span, #tabs button span { display: none; }
+  #tabs { gap: 2px; }
+  #tabs button { justify-content: center; padding: 0; height: 42px; }
+  #tabs button svg { width: 21px; height: 21px; }
+  #tabs button:nth-of-type(5), #tabs button:nth-of-type(8) { margin-top: 13px; }
+  #tabs button:nth-of-type(5)::before, #tabs button:nth-of-type(8)::before { content: ""; position: absolute; top: -8px; left: 14px; right: 14px; height: 1px; background: var(--edge); }
+  [data-tip]:not(body.wide *)::after { content: attr(data-tip); position: absolute; left: calc(100% + 16px); top: 50%; translate: -6px -50%; background: #1f2a4d; color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; padding: 6px 11px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .18s, translate .18s; z-index: 9; }
+  #tabs button[aria-current="page"]:not(body.wide *)::after { display: block; width: auto; height: auto; margin: 0; }
+  [data-tip]:not(body.wide *):is(:hover, :focus-visible)::after { opacity: 1; translate: 0 -50%; }
+  .dayring { margin-top: auto; }
+  body.wide .side { width: 236px; }
+  body.wide main { margin-left: 280px; }
+  body.wide .side .brand { justify-content: flex-start; padding-inline: 6px; }
+  body.wide .brand p, body.wide .quick span, body.wide #tabs button span { display: block; }
+  body.wide #tabs button { justify-content: flex-start; padding: 0 16px; }
+  body.wide .brand b { font-size: 30px; }
+}
+@media (min-width: 901px) and (max-height: 720px) { #tabs button { height: 36px; } .side .brand { display: none; } }
+@media (max-width: 900px) { .side .quick, .side .dayring, .side .widen { display: none; } }
