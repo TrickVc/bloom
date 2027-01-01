@@ -295,10 +295,9 @@
 
     Goals: {
       html() {
-        return head('Goals') + `<div class="grid">${X.mapCard()}
-          ${S.goals.map((g, i) => card(esc(g.t), `${g.v} of ${g.of}`, `<div class="climb"><div style="width:${(g.v / g.of) * 100}%"></div></div>
-            <div class="row between"><strong class="dotfont big">${Math.round((g.v / g.of) * 100)}%</strong><div class="row"><button class="btn" data-act="goal" data-i="${i}" data-v="-1" aria-label="One step back">−1</button><button class="btn dark" data-act="goal" data-i="${i}" data-v="1">+1 step</button><button class="x" data-act="delgoal" data-i="${i}" aria-label="Delete goal">×</button></div></div>`, 'span6')).join('')}
-          ${X.examCards()}</div>`;
+        return head('Goals') + `<div class="grid">${X.board(S.goals.map((g, i) => `<div class="node"><b class="node-t">${esc(g.t)}</b><button class="x" data-act="delgoal" data-i="${i}" aria-label="Delete goal">×</button></div>
+          <div class="climb"><div style="width:${(g.v / g.of) * 100}%"></div></div>
+          <div class="row between"><span class="muted">${g.v} of ${g.of}</span><div class="row"><button class="btn" data-act="goal" data-i="${i}" data-v="-1" aria-label="One step back">−1</button><button class="btn dark" data-act="goal" data-i="${i}" data-v="1">+1</button></div></div>`))}</div>`;
       },
     },
 

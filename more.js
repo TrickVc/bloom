@@ -152,39 +152,46 @@
       return `<div class="scores"><svg viewBox="-4 0 208 54" preserveAspectRatio="none" aria-hidden="true">${e.target ? `<line x1="0" x2="200" y1="${50 - (e.target / top) * 46}" y2="${50 - (e.target / top) * 46}"/>` : ''}<polyline points="${vals.map(pt).join(' ')}${vals.length === 1 ? ` 104,${50 - (vals[0] / top) * 46}` : ''}"/></svg>
         <p class="muted">Last ${last}${e.target ? ` · target ${e.target}${last >= e.target ? ', reached' : ''}` : ''}</p></div>`;
     };
-    const examCards = () => {
-      const list = [...upcoming(), ...S.exams.filter(e => left(e.d) < 0)];
-      return `<h2 class="span12 closed-title">Exams and applications</h2>${list.map(e => {
-        const t = left(e.d) >= 0 && nextTopic(e);
-        return card(esc(e.t), `${short(e.d)} · ${until(e.d)}`, `${t ? `<p class="next">Study next: <b>${esc(t.n)}</b></p>` : ''}
-          <div class="pills">${e.topics.map((c, i) => `<button class="btn unit l${c.l}" data-act="lamp" data-v="${esc(e.id)}" data-i="${i}" title="Tap to change">${esc(c.n)} · ${LAMP[c.l]}</button>`).join('')}</div>
-          <form class="row" data-form="topic" data-id="${esc(e.id)}"><input name="n" placeholder="Add a topic or document" aria-label="Topic or document" required maxlength="40"><button class="btn">Add</button></form>
-          ${chart(e)}<form class="row" data-form="score" data-id="${esc(e.id)}"><input name="v" type="number" step="any" min="0" placeholder="Practice score" aria-label="Practice score" required><button class="btn">Log</button></form>
-          <button class="link" data-act="delexam" data-v="${esc(e.id)}">Remove</button>`, 'span6');
-      }).join('')}
-      ${card('New exam or deadline', 'also goes on your calendar', '<form class="row" data-form="exam"><input name="t" placeholder="e.g. AP Calculus BC" aria-label="Name" required maxlength="50"><input name="d" type="date" class="date-in" required aria-label="Date"><input name="target" type="number" step="any" min="0" placeholder="Target score" aria-label="Target score" class="narrow"><button class="btn dark">Add</button></form>', 'span6')}`;
-    };
-
-    /* ---------- goal map: a big goal, the goals under it, and so on ---------- */
+    /* ---------- goal board: one pinned picture per goal, exams included ---------- */
     let adding = '', renaming = '';
     const INK = ['#e4587e', '#7a63d8', '#2fa39a', '#c98a2b', '#4a78d8'];
     const kids = id => S.map.filter(g => g.p === id);
     const roots = () => S.map.filter(g => !g.p || !S.map.some(o => o.id === g.p));
     const leaves = g => { const k = kids(g.id); return k.length ? k.flatMap(leaves) : [g]; };
-    const focusNext = () => setTimeout(() => document.querySelector('.mind input')?.focus());
+    const focusNext = () => setTimeout(() => document.querySelector('.board :is([data-form="rename"], [data-form="node"], [data-form="topic"]) input')?.focus());
+    const picture = i => {
+      const p = Art.photos, list = [p.hike, () => Art.thumb('blossom'), p.sea, () => Art.thumb('autumn'), p.lanterns, () => Art.thumb('lake'), p.sunset, () => Art.thumb('forest'), p.provence, () => Art.thumb('winter')];
+      return `<div class="pic">${list[i % list.length]()}</div>`;
+    };
+    const pin = (i, done, body) => `<article class="card pin ${done ? 'done' : ''}" style="--ink2:${INK[i % INK.length]}">${picture(i)}${body}</article>`;
+    const btn = (act, id, label, glyph) => `<button class="x" data-act="${act}" data-v="${esc(id)}" aria-label="${esc(label)}">${glyph}</button>`;
     const addForm = (p, hint) => `<form class="node-form" data-form="node" data-p="${esc(p)}"><input name="t" placeholder="${esc(hint)}" aria-label="${esc(hint)}" required maxlength="70"><button class="btn dark">Add</button></form>`;
-    const branch = (g, depth) => {
+    const line = g => {
       const k = kids(g.id), all = leaves(g), pct = Math.round((all.filter(l => l.done).length / all.length) * 100);
       const title = renaming === g.id ? `<form data-form="rename" data-id="${esc(g.id)}"><input name="t" aria-label="Goal name" required maxlength="70" value="${esc(g.t)}"></form>`
         : `<button class="node-t" data-act="rename" data-v="${esc(g.id)}" title="Rename">${esc(g.t)}</button>`;
-      return `<li><div class="node d${Math.min(depth, 2)} ${pct === 100 ? 'done' : ''}">
-          ${k.length ? `<span class="pct">${pct}%</span>` : `<button class="check" data-act="nodedone" data-v="${esc(g.id)}" aria-pressed="${!!g.done}" aria-label="Done: ${esc(g.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button>`}
-          ${title}<button class="x" data-act="nodeadd" data-v="${esc(g.id)}" aria-label="Add a goal under ${esc(g.t)}">+</button><button class="x" data-act="nodedel" data-v="${esc(g.id)}" aria-label="Delete ${esc(g.t)}">×</button></div>
-        ${k.length || adding === g.id ? `<ul class="kids">${k.map(c => branch(c, depth + 1)).join('')}${adding === g.id ? `<li>${addForm(g.id, depth ? 'A smaller step' : 'e.g. IELTS 7.5')}</li>` : ''}</ul>` : ''}</li>`;
+      return `<div class="node ${pct === 100 ? 'done' : ''}">
+        ${k.length ? `<span class="pct">${pct}%</span>` : `<button class="check" data-act="nodedone" data-v="${esc(g.id)}" aria-pressed="${!!g.done}" aria-label="Done: ${esc(g.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button>`}
+        ${title}${btn('nodeadd', g.id, `Add a step under ${g.t}`, '+')}${btn('nodedel', g.id, `Delete ${g.t}`, '×')}</div>`;
     };
-    const mapCard = () => card('Goal map', S.map.length ? 'press + to branch off' : 'start with the big one', `
-      ${roots().map((g, i) => `<div class="mind" style="--ink2:${INK[i % INK.length]}"><ul>${branch(g, 0)}</ul></div>`).join('')}
-      <div class="mind">${addForm('', 'A big goal, e.g. ติดคณะแพทย์ รามาฯ')}</div>`, 'span12');
+    const steps = (g, depth) => {
+      const k = kids(g.id);
+      return k.length || adding === g.id ? `<ul>${k.map(c => `<li>${line(c)}${steps(c, depth + 1)}</li>`).join('')}${adding === g.id ? `<li>${addForm(g.id, depth ? 'A smaller step' : 'e.g. IELTS 7.5')}</li>` : ''}</ul>` : '';
+    };
+    const goalPin = (g, i) => {
+      const all = leaves(g), n = all.filter(l => l.done).length;
+      return pin(i, n === all.length, `${line(g)}${kids(g.id).length ? `<div class="climb"><div style="width:${(n / all.length) * 100}%"></div></div>` : ''}${steps(g, 0)}`);
+    };
+    const examPin = (e, i) => pin(i, left(e.d) < 0, `<div class="node"><b class="node-t">${esc(e.t)}</b>${btn('nodeadd', e.id, `Add to ${e.t}`, '+')}${btn('delexam', e.id, `Remove ${e.t}`, '×')}</div>
+      <p class="muted">${short(e.d)} · ${until(e.d)}</p>
+      <div class="pills">${e.topics.map((c, j) => `<button class="btn unit l${c.l}" data-act="lamp" data-v="${esc(e.id)}" data-i="${j}" title="Tap to change">${esc(c.n)} · ${LAMP[c.l]}</button>`).join('')}</div>${chart(e)}
+      ${adding === e.id ? `<form class="node-form" data-form="topic" data-id="${esc(e.id)}"><input name="n" placeholder="Topic or document" aria-label="Topic or document" required maxlength="40"><button class="btn">Add</button></form>
+      <form class="node-form" data-form="score" data-id="${esc(e.id)}"><input name="v" type="number" step="any" min="0" placeholder="Practice score" aria-label="Practice score" required><button class="btn">Log</button></form>` : ''}`);
+    const board = (extra = []) => {
+      const list = [...roots().map(g => i => goalPin(g, i)), ...upcoming().map(e => i => examPin(e, i)), ...extra.map(body => i => pin(i, false, body)), ...S.exams.filter(e => left(e.d) < 0).map(e => i => examPin(e, i))];
+      return `<div class="board span12">${list.map((f, i) => f(i)).join('')}
+        <article class="card pin new"><h3>New goal</h3><form data-form="pin"><input name="t" placeholder="e.g. ติดคณะแพทย์ รามาฯ" aria-label="Goal" required maxlength="70"><label class="muted">Date, if it has one<input name="d" type="date" class="date-in"></label><button class="btn dark">Pin it</button></form></article></div>`;
+    };
 
     /* ---------- portfolio evidence ---------- */
     let prefill = '';
@@ -373,10 +380,12 @@
       rename: (f, form) => { const g = S.map.find(x => x.id === form.dataset.id); if (g && f.t.trim()) g.t = f.t.trim(); renaming = ''; },
       subject: f => { const n = f.n.trim(); if (n && !S.subjects.some(x => x.n === n)) S.subjects.push({ n, c: SPARE[S.subjects.length % SPARE.length] }); },
       miss: f => S.mistakes.unshift({ id: uid(), sub: f.sub.trim(), q: f.q, fix: f.fix, step: 0, next: ymd(add(now0, GAPS[0])) }),
-      exam: f => {
-        const id = uid();
-        S.exams.push({ id, t: f.t, d: f.d, target: +f.target || 0, topics: [], scores: [] });
-        (S.events[iso(at(f.d))] ||= []).push({ t: f.t, c: 'sunset', x: id });
+      pin: f => {
+        const t = f.t.trim(), id = uid();
+        if (!t) return;
+        if (!f.d) { S.map.push({ id, p: '', t, done: false }); return; }
+        S.exams.push({ id, t, d: f.d, target: 0, topics: [], scores: [] });
+        (S.events[iso(at(f.d))] ||= []).push({ t, c: 'sunset', x: id });
       },
       topic: (f, form) => examOf(form.dataset.id).topics.push({ n: f.n, l: 0 }),
       score: (f, form) => examOf(form.dataset.id).scores.push({ d: ymd(now0), v: +f.v }),
@@ -384,7 +393,7 @@
     };
 
     return {
-      acts, forms, studyView, mapCard, mistakeCard, examCards, portfolioCard, weekCard, backupCard,
+      acts, forms, studyView, board, mistakeCard, portfolioCard, weekCard, backupCard,
       studied: () => clock(secs(ymd(new Date()))),
       dayItems: () => {
         const e = upcoming()[0], due = dueMistakes().length, t = e && nextTopic(e);

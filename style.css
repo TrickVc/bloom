@@ -742,32 +742,29 @@ form[data-form="stodo"] select { min-height: 40px; padding: 0 12px; border-radiu
 .money { font-size: 36px; font-weight: 800; line-height: 1.1; }
 .hw > .due { margin-left: auto; }
 
-/* goal map */
-.mind { overflow-x: auto; padding: 4px 2px; --ink2: #7a63d8; }
-.mind ul { list-style: none; margin: 0; padding: 0; }
-.mind li { display: flex; align-items: center; position: relative; }
-.mind .kids { display: flex; flex-direction: column; gap: 10px; margin-left: 30px; position: relative; }
-.mind .kids::before { content: ""; position: absolute; left: -30px; top: 50%; width: 15px; border-top: 2px solid var(--ink2); }
-.mind .kids > li::before { content: ""; position: absolute; left: -15px; top: -5px; bottom: -5px; border-left: 2px solid var(--ink2); }
-.mind .kids > li:first-child::before { top: 50%; } .mind .kids > li:last-child::before { bottom: 50%; } .mind .kids > li:only-child::before { display: none; }
-.mind .kids > li::after { content: ""; position: absolute; left: -15px; top: 50%; width: 15px; border-top: 2px solid var(--ink2); }
-.node { display: flex; align-items: center; gap: 8px; flex: none; max-width: 300px; padding: 8px 10px; border-radius: 18px; background: var(--well); border: 2px solid var(--ink2); }
-.node.d0 { background: var(--ink2); color: #fff; padding: 12px 14px; font-size: 16px; }
-.node.done:not(.d0) { opacity: .65; }
-.node-t { font-weight: 700; text-align: left; overflow-wrap: anywhere; min-width: 60px; } .node.d0 .node-t { font-weight: 800; }
+/* goal board */
+.board { columns: 4 250px; column-gap: 18px; }
+.card.pin { break-inside: avoid; margin-bottom: 18px; padding: 10px 10px 16px; border-radius: 22px; overflow: visible; }
+.pin::before { content: ""; position: absolute; z-index: 1; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--ink2, #7a63d8); box-shadow: 0 2px 5px rgba(0,0,0,.35); }
+.pin .pic { aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; }
+.pin .pic svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 600px) { .pin .pic { aspect-ratio: 16 / 9; } }
+.pin.done .pic { filter: saturate(.4); opacity: .7; }
+.pin > :not(.pic) { margin-left: 6px; margin-right: 6px; }
+.pin ul { list-style: none; margin-top: 0; margin-bottom: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pin ul ul { margin: 4px 0 0 22px; }
+.node { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.node-t { flex: 1; min-width: 0; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.pin > .node .node-t { font-weight: 800; font-size: 17px; }
+.node form { flex: 1; min-width: 0; } .node input { width: 100%; min-width: 0; }
+.pin li .node.done .node-t { opacity: .55; text-decoration: line-through; }
 .node .pct { font-size: 12px; font-weight: 800; flex: none; } .node .check { flex: none; }
-.node .x { flex: none; width: 26px; height: 26px; color: inherit; }
-.node input { min-width: 0; width: 160px; }
-.node-form { display: flex; gap: 8px; } .node-form input { flex: 1; min-width: 160px; }
-@media (max-width: 700px) {
-  .mind li { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .mind .kids { margin-left: 24px; gap: 8px; align-self: stretch; align-items: flex-start; }
-  .mind .kids::before { display: none; }
-  .mind .kids > li::before, .mind .kids > li:first-child::before, .mind .kids > li:only-child::before { display: block; top: -8px; bottom: 0; left: -14px; }
-  .mind .kids > li:last-child::before { bottom: auto; height: 30px; }
-  .mind .kids > li::after { top: 22px; left: -14px; width: 14px; }
-  .node { max-width: 100%; }
-}
+.node .x { flex: none; width: 26px; height: 26px; color: var(--soft); }
+.node-form { display: flex; gap: 8px; } .node-form input { flex: 1; min-width: 0; }
+.card.pin.new { padding: 18px 10px; }
+.pin.new::before { display: none; }
+.pin.new form { display: flex; flex-direction: column; gap: 8px; }
+.pin.new label { display: flex; flex-direction: column; gap: 4px; } .pin.new input.date-in { flex: none; }
 
 /* habits tab */
 .hgrid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 34px) 30px 40px; gap: 6px; align-items: center; text-align: center; font-weight: 700; }
