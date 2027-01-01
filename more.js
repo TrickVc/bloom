@@ -192,28 +192,35 @@
       <div class="pills">${e.topics.map((c, j) => `<button class="btn unit l${c.l}" data-act="lamp" data-v="${esc(e.id)}" data-i="${j}" title="Tap to change">${esc(c.n)} · ${LAMP[c.l]}</button>`).join('')}</div>${chart(e)}
       <form class="node-form" data-form="topic" data-id="${esc(e.id)}"><input name="n" placeholder="Add a topic or document" aria-label="Topic or document" required maxlength="40"><button class="btn">Add</button></form>
       <form class="node-form" data-form="score" data-id="${esc(e.id)}"><input name="v" type="number" step="any" min="0" placeholder="Practice score" aria-label="Practice score" required><button class="btn">Log</button></form>`;
+    const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+    const linkBox = o => `${o.links?.length ? `<ul class="links">${o.links.map((u, j) => `<li><a class="link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(host(u))}</a><button class="x" data-act="dellink" data-v="${esc(o.id)}" data-i="${j}" aria-label="Remove link to ${esc(host(u))}">×</button></li>`).join('')}</ul>` : ''}
+      <form class="node-form" data-form="link" data-id="${esc(o.id)}"><input name="u" inputmode="url" placeholder="Paste a link" aria-label="Link" required maxlength="500"><button class="btn">Link</button></form>`;
     const sheet = () => {
       const o = itemOf(open);
       if (!o) return '';
       const exam = !!o.topics;
       return `<div class="shade" data-act="pinclose"></div><div class="sheet" role="dialog" aria-label="${esc(o.t)}">
         <div class="pic">${art(o)}</div>
-        <div class="row between"><div class="row"><button class="link" data-act="pinphoto" data-v="${esc(o.id)}">Change photo</button>${o.img ? `<button class="link" data-act="pinplain" data-v="${esc(o.id)}">Use drawing</button>` : ''}</div>${btn('pinclose', '', 'Close', '×')}</div>
+        <div class="row between"><div class="row"><button class="link" data-act="pinphoto" data-v="${esc(o.id)}">Change photo</button>${o.img ? `<button class="link" data-act="pinplain" data-v="${esc(o.id)}">Use drawing</button>` : ''}</div><div class="row"><button class="btn ${o.pin ? 'dark' : ''}" data-act="pintop" data-v="${esc(o.id)}" aria-pressed="${!!o.pin}">${o.pin ? 'Pinned' : 'Pin'}</button>${btn('pinclose', '', 'Close', '×')}</div></div>
         ${exam ? examBody(o) : goalBody(o)}
+        ${linkBox(o)}
         <button class="link" data-act="${exam ? 'delexam' : 'nodedel'}" data-v="${esc(o.id)}">Remove from board</button></div>`;
     };
     const card2 = (o, main) => {
       const exam = !!o.topics, over = exam && left(o.d) < 0, pct = exam ? 0 : percent(o);
       const next = exam ? nextTopic(o)?.n : leaves(o).find(l => !l.done && l.id !== o.id)?.t;
       const info = exam ? short(o.d) : kids(o.id).length ? `${pct}%` : o.done ? 'done ✓' : '';
+      const links = o.links?.length ? `${o.links.length} link${o.links.length > 1 ? 's' : ''}` : '';
       return `<button class="gcard ${main ? 'main' : ''} ${over || pct === 100 ? 'done' : ''}" data-act="pinopen" data-v="${esc(o.id)}">
         <span class="pic">${art(o)}${exam && !over ? `<em>${until(o.d)}</em>` : ''}</span>
         <span class="info"><b>${esc(o.t)}</b>${!exam && kids(o.id).length ? `<i class="bar"><i style="width:${pct}%"></i></i>` : ''}
-        <small>${[info, next && `Next: ${esc(next)}`].filter(Boolean).join(' · ')}</small></span></button>`;
+        <small>${o.pin ? '📌 ' : ''}${[info, next && `Next: ${esc(next)}`, links].filter(Boolean).join(' · ')}</small></span></button>`;
     };
     const board = () => {
-      const goals = roots(), main = goals.find(g => kids(g.id).length); // the goal with steps leads
-      const list = [...(main ? [main] : []), ...goals.filter(g => g !== main), ...upcoming(), ...S.exams.filter(e => left(e.d) < 0)];
+      const all = [...roots(), ...upcoming(), ...S.exams.filter(e => left(e.d) < 0)];
+      const list = [...all.filter(o => o.pin), ...all.filter(o => !o.pin)];
+      const main = list[0]?.pin ? list[0] : roots().find(g => kids(g.id).length); // a pinned card leads, else the goal with steps
+      if (main) list.unshift(...list.splice(list.indexOf(main), 1));
       return `<form class="pinbar span12" data-form="pin"><input name="t" placeholder="New goal, e.g. ติดคณะแพทย์ รามาฯ" aria-label="Goal" required maxlength="70"><input name="d" type="date" class="date-in" aria-label="Date, if it has one" title="Date, if it has one"><button class="btn dark">Add</button></form>
         <div class="gboard span12">${list.map(o => card2(o, o === main)).join('') || '<p class="muted">Add your first goal.</p>'}</div>${sheet()}`;
     };
@@ -390,6 +397,8 @@
       pinclose: () => { open = adding = renaming = ''; },
       pinphoto: d => { choosePhoto(d.v); return false; },
       pinplain: d => { delete itemOf(d.v).img; },
+      pintop: d => { const o = itemOf(d.v); o.pin = !o.pin; },
+      dellink: d => { itemOf(d.v).links.splice(d.i, 1); },
       lamp: d => { const t = examOf(d.v).topics[d.i]; t.l = (t.l + 1) % 3; },
       delexam: d => {
         if (!confirm('Remove this exam, its topics and scores?')) return false;
@@ -425,6 +434,12 @@
       rename: (f, form) => { const g = S.map.find(x => x.id === form.dataset.id); if (g && f.t.trim()) g.t = f.t.trim(); renaming = ''; },
       subject: f => { const n = f.n.trim(); if (n && !S.subjects.some(x => x.n === n)) S.subjects.push({ n, c: SPARE[S.subjects.length % SPARE.length] }); },
       miss: f => S.mistakes.unshift({ id: uid(), sub: f.sub.trim(), q: f.q, fix: f.fix, step: 0, next: ymd(add(now0, GAPS[0])) }),
+      link: (f, form) => {
+        const raw = f.u.trim(), o = itemOf(form.dataset.id);
+        let u; try { u = new URL(/^[a-z]+:/i.test(raw) ? raw : `https://${raw}`); } catch { u = null; }
+        if (!o || !/^https?:$/.test(u?.protocol) || !u.hostname.includes('.')) { toast('That does not look like a link.'); return; }
+        (o.links ||= []).push(u.href);
+      },
       pin: f => {
         const t = f.t.trim(), id = uid();
         if (!t) return;

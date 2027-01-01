@@ -760,6 +760,7 @@ form[data-form="stodo"] select { min-height: 40px; padding: 0 12px; border-radiu
 .sheet > * { flex: none; }
 .sheet .pic { aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; }
 .sheet .link { align-self: flex-start; }
+.sheet .links li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; } .sheet .links a { overflow-wrap: anywhere; color: inherit; }
 .sheet ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .sheet ul ul { margin: 6px 0 0 24px; }
 @media (max-width: 600px) { .gboard { grid-template-columns: 1fr 1fr; gap: 12px; } .gcard.main { grid-column: span 2; } .gcard:not(.main) b { font-size: 14px; } .gcard .info { padding: 10px 12px 12px; } }
