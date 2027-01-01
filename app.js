@@ -525,6 +525,7 @@
 
   /* ---------- rendering ---------- */
   const names = ['Today', 'Study', 'Habits', 'Calendar', 'Finances', 'Events', 'Goals', 'Settings']; // Health, Year in dots and Monthly reset are left out of the menu
+  const addLink = location.hash.startsWith('#add=') ? location.hash : ''; // read before go() rewrites the address
   let tab = names.find(n => slug(n) === location.hash.slice(1).replace('homework', 'study')) || 'Today';
   function slug(n) { return n.toLowerCase().replace(/ /g, '-'); }
 
@@ -731,5 +732,15 @@
   setInterval(tick, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { pull(); tick(); } });
   go(tab);
+  // A link ending in #add=[["2027-01-11","Title"]] puts those days in the calendar, after asking. The part after # never leaves the device.
+  if (addLink) {
+    try {
+      const list = JSON.parse(decodeURIComponent(addLink.slice(5)));
+      if (confirm(`Add to your calendar?\n\n${list.map(([d, t]) => `${d}  ${t}`).join('\n')}`)) {
+        list.forEach(([d, t]) => { const [y, m, day] = d.split('-').map(Number), plans = (S.events[keyOf(new Date(y, m - 1, day))] ||= []); if (!plans.some(x => (x.t || x) === t)) plans.push({ t, c: 'matcha' }); });
+        save(); go('Calendar'); toast('Added.');
+      }
+    } catch { toast('That link could not be read.'); }
+  }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 })();
