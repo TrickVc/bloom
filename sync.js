@@ -82,7 +82,7 @@
       const conf = read();
       if (!conf.token || !lockKey() || !navigator.onLine) return;
       if (busy) { again = true; return; }
-      if (document.querySelector('dialog[open]')) return later(); // do not move things under an open form
+      if (document.querySelector('dialog[open], .sheet')) return later(); // do not move things under an open form
       busy = true;
       try {
         const res = await api(conf.token);
@@ -90,6 +90,7 @@
         if (!res.ok && res.status !== 404) throw new Error('GitHub did not answer.');
         const file = res.status === 404 ? null : await res.json();
         let remote = null;
+        if (file && !file.content && file.git_url) file.content = (await (await fetch(file.git_url, { headers: { Authorization: `Bearer ${conf.token}` } })).json()).content; // over 1 MB
         if (file) try { remote = await unseal(file.content); } catch { throw new Error('The synced copy uses a different password.'); }
         if (remote) ctx.roll(remote); // yesterday's copy gets the same new-day reset before comparing
         const latest = read(); // another tab may have synced while this one waited

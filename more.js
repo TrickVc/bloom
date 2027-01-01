@@ -152,45 +152,105 @@
       return `<div class="scores"><svg viewBox="-4 0 208 54" preserveAspectRatio="none" aria-hidden="true">${e.target ? `<line x1="0" x2="200" y1="${50 - (e.target / top) * 46}" y2="${50 - (e.target / top) * 46}"/>` : ''}<polyline points="${vals.map(pt).join(' ')}${vals.length === 1 ? ` 104,${50 - (vals[0] / top) * 46}` : ''}"/></svg>
         <p class="muted">Last ${last}${e.target ? ` · target ${e.target}${last >= e.target ? ', reached' : ''}` : ''}</p></div>`;
     };
-    /* ---------- goal board: one pinned picture per goal, exams included ---------- */
-    let adding = '', renaming = '';
-    const INK = ['#e4587e', '#7a63d8', '#2fa39a', '#c98a2b', '#4a78d8'];
+    /* ---------- vision board: one polaroid per goal or exam; tap to open, drag to arrange ---------- */
+    let adding = '', renaming = '', open = '';
     const kids = id => S.map.filter(g => g.p === id);
     const roots = () => S.map.filter(g => !g.p || !S.map.some(o => o.id === g.p));
     const leaves = g => { const k = kids(g.id); return k.length ? k.flatMap(leaves) : [g]; };
-    const focusNext = () => setTimeout(() => document.querySelector('.board :is([data-form="rename"], [data-form="node"], [data-form="topic"]) input')?.focus());
-    const picture = i => {
-      const p = Art.photos, list = [p.hike, () => Art.thumb('blossom'), p.sea, () => Art.thumb('autumn'), p.lanterns, () => Art.thumb('lake'), p.sunset, () => Art.thumb('forest'), p.provence, () => Art.thumb('winter')];
-      return `<div class="pic">${list[i % list.length]()}</div>`;
+    const focusNext = () => setTimeout(() => (document.querySelector('.sheet [data-form="rename"] input') || document.querySelector('.sheet li form input') || document.querySelector('.sheet form input'))?.focus());
+    (S.goals || []).splice(0).forEach(g => S.map.push({ id: `old-${g.t}`, p: '', t: `${g.t} (${g.v}/${g.of})`, done: g.v >= g.of })); // old step counters
+    const itemOf = id => S.map.find(g => g.id === id) || S.exams.find(e => e.id === id);
+    const art = o => {
+      if (o.img) return `<img src="${esc(o.img)}" alt="" draggable="false">`;
+      const p = Art.photos, list = [p.hike, p.sea, p.provence, p.lanterns, p.sunset, () => Art.thumb('blossom'), () => Art.thumb('autumn'), () => Art.thumb('lake'), () => Art.thumb('winter')];
+      // Start from a hash of the id, then step past drawings an earlier polaroid already uses.
+      const taken = new Set();
+      for (const p2 of [...roots(), ...S.exams]) {
+        let n = [...p2.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % list.length;
+        for (let i = 0; i < list.length && taken.has(n); i++) n = (n + 1) % list.length;
+        if (p2.id === o.id) return list[n]();
+        taken.add(n);
+        if (taken.size === list.length) taken.clear();
+      }
+      return list[0]();
     };
-    const pin = (i, done, body) => `<article class="card pin ${done ? 'done' : ''}" style="--ink2:${INK[i % INK.length]}">${picture(i)}${body}</article>`;
     const btn = (act, id, label, glyph) => `<button class="x" data-act="${act}" data-v="${esc(id)}" aria-label="${esc(label)}">${glyph}</button>`;
     const addForm = (p, hint) => `<form class="node-form" data-form="node" data-p="${esc(p)}"><input name="t" placeholder="${esc(hint)}" aria-label="${esc(hint)}" required maxlength="70"><button class="btn dark">Add</button></form>`;
-    const line = g => {
-      const k = kids(g.id), all = leaves(g), pct = Math.round((all.filter(l => l.done).length / all.length) * 100);
-      const title = renaming === g.id ? `<form data-form="rename" data-id="${esc(g.id)}"><input name="t" aria-label="Goal name" required maxlength="70" value="${esc(g.t)}"></form>`
-        : `<button class="node-t" data-act="rename" data-v="${esc(g.id)}" title="Rename">${esc(g.t)}</button>`;
-      return `<div class="node ${pct === 100 ? 'done' : ''}">
-        ${k.length ? `<span class="pct">${pct}%</span>` : `<button class="check" data-act="nodedone" data-v="${esc(g.id)}" aria-pressed="${!!g.done}" aria-label="Done: ${esc(g.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button>`}
-        ${title}${btn('nodeadd', g.id, `Add a step under ${g.t}`, '+')}${btn('nodedel', g.id, `Delete ${g.t}`, '×')}</div>`;
-    };
+    const name = g => renaming === g.id ? `<form data-form="rename" data-id="${esc(g.id)}"><input name="t" aria-label="Goal name" required maxlength="70" value="${esc(g.t)}"></form>`
+      : `<button class="node-t" data-act="rename" data-v="${esc(g.id)}" title="Rename">${esc(g.t)}</button>`;
+    const percent = g => { const all = leaves(g); return Math.round((all.filter(l => l.done).length / all.length) * 100); };
+    const line = g => `<div class="node ${percent(g) === 100 ? 'done' : ''}">
+        ${kids(g.id).length ? `<span class="pct">${percent(g)}%</span>` : `<button class="check" data-act="nodedone" data-v="${esc(g.id)}" aria-pressed="${!!g.done}" aria-label="Done: ${esc(g.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button>`}
+        ${name(g)}${btn('nodeadd', g.id, `Add a step under ${g.t}`, '+')}${btn('nodedel', g.id, `Delete ${g.t}`, '×')}</div>`;
     const steps = (g, depth) => {
-      const k = kids(g.id);
-      return k.length || adding === g.id ? `<ul>${k.map(c => `<li>${line(c)}${steps(c, depth + 1)}</li>`).join('')}${adding === g.id ? `<li>${addForm(g.id, depth ? 'A smaller step' : 'e.g. IELTS 7.5')}</li>` : ''}</ul>` : '';
+      const k = kids(g.id), more = depth && adding === g.id;
+      return k.length || more ? `<ul>${k.map(c => `<li>${line(c)}${steps(c, depth + 1)}</li>`).join('')}${more ? `<li>${addForm(g.id, 'A smaller step')}</li>` : ''}</ul>` : '';
     };
-    const goalPin = (g, i) => {
-      const all = leaves(g), n = all.filter(l => l.done).length;
-      return pin(i, n === all.length, `${line(g)}${kids(g.id).length ? `<div class="climb"><div style="width:${(n / all.length) * 100}%"></div></div>` : ''}${steps(g, 0)}`);
-    };
-    const examPin = (e, i) => pin(i, left(e.d) < 0, `<div class="node"><b class="node-t">${esc(e.t)}</b>${btn('nodeadd', e.id, `Add to ${e.t}`, '+')}${btn('delexam', e.id, `Remove ${e.t}`, '×')}</div>
-      <p class="muted">${short(e.d)} · ${until(e.d)}</p>
+    const goalBody = g => `<div class="node">${kids(g.id).length ? `<span class="pct">${percent(g)}%</span>` : `<button class="check" data-act="nodedone" data-v="${esc(g.id)}" aria-pressed="${!!g.done}" aria-label="Done: ${esc(g.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button>`}${name(g)}</div>
+      ${steps(g, 0)}${addForm(g.id, 'Add a step')}`;
+    const examBody = e => `<div class="node"><b class="node-t">${esc(e.t)}</b></div><p class="muted">${short(e.d)} · ${until(e.d)}</p>
       <div class="pills">${e.topics.map((c, j) => `<button class="btn unit l${c.l}" data-act="lamp" data-v="${esc(e.id)}" data-i="${j}" title="Tap to change">${esc(c.n)} · ${LAMP[c.l]}</button>`).join('')}</div>${chart(e)}
-      ${adding === e.id ? `<form class="node-form" data-form="topic" data-id="${esc(e.id)}"><input name="n" placeholder="Topic or document" aria-label="Topic or document" required maxlength="40"><button class="btn">Add</button></form>
-      <form class="node-form" data-form="score" data-id="${esc(e.id)}"><input name="v" type="number" step="any" min="0" placeholder="Practice score" aria-label="Practice score" required><button class="btn">Log</button></form>` : ''}`);
-    const board = (extra = []) => {
-      const list = [...roots().map(g => i => goalPin(g, i)), ...upcoming().map(e => i => examPin(e, i)), ...extra.map(body => i => pin(i, false, body)), ...S.exams.filter(e => left(e.d) < 0).map(e => i => examPin(e, i))];
-      return `<div class="board span12">${list.map((f, i) => f(i)).join('')}
-        <article class="card pin new"><h3>New goal</h3><form data-form="pin"><input name="t" placeholder="e.g. ติดคณะแพทย์ รามาฯ" aria-label="Goal" required maxlength="70"><label class="muted">Date, if it has one<input name="d" type="date" class="date-in"></label><button class="btn dark">Pin it</button></form></article></div>`;
+      <form class="node-form" data-form="topic" data-id="${esc(e.id)}"><input name="n" placeholder="Add a topic or document" aria-label="Topic or document" required maxlength="40"><button class="btn">Add</button></form>
+      <form class="node-form" data-form="score" data-id="${esc(e.id)}"><input name="v" type="number" step="any" min="0" placeholder="Practice score" aria-label="Practice score" required><button class="btn">Log</button></form>`;
+    const sheet = () => {
+      const o = itemOf(open);
+      if (!o) return '';
+      const exam = !!o.topics;
+      return `<div class="shade" data-act="pinclose"></div><div class="sheet" role="dialog" aria-label="${esc(o.t)}">
+        <div class="pic">${art(o)}</div>
+        <div class="row between"><div class="row"><button class="link" data-act="pinphoto" data-v="${esc(o.id)}">Change photo</button>${o.img ? `<button class="link" data-act="pinplain" data-v="${esc(o.id)}">Use drawing</button>` : ''}</div>${btn('pinclose', '', 'Close', '×')}</div>
+        ${exam ? examBody(o) : goalBody(o)}
+        <button class="link" data-act="${exam ? 'delexam' : 'nodedel'}" data-v="${esc(o.id)}">Remove from board</button></div>`;
+    };
+    const board = () => {
+      const list = [...roots(), ...upcoming(), ...S.exams.filter(e => left(e.d) < 0)];
+      let tall = 0;
+      const cards = list.map((o, i) => {
+        const [x, y] = o.at || [(i % 4) / 3, Math.floor(i / 4) * 270 + (i % 2) * 22];
+        tall = Math.max(tall, y);
+        const sub = o.topics ? `${short(o.d)} · ${until(o.d)}` : kids(o.id).length ? `${percent(o)}%` : o.done ? 'done ✓' : '';
+        return `<button class="polaroid ${(o.topics ? left(o.d) < 0 : percent(o) === 100) ? 'done' : ''}" data-act="pinopen" data-v="${esc(o.id)}" style="--x:${x};--y:${y}px;--r:${[-3, 2, -1.5, 3][i % 4]}deg"><span class="pic">${art(o)}</span><b>${esc(o.t)}</b><small>${sub}</small></button>`;
+      }).join('');
+      return `<form class="pinbar span12" data-form="pin"><input name="t" placeholder="New goal, e.g. ติดคณะแพทย์ รามาฯ" aria-label="Goal" required maxlength="70"><input name="d" type="date" class="date-in" aria-label="Date, if it has one" title="Date, if it has one"><button class="btn dark">Pin</button></form>
+        <div class="wall span12" style="--tall:${tall + 280}px">${cards || '<p class="muted">Pin your first goal.</p>'}</div>${sheet()}`;
+    };
+
+    // Drag a polaroid to move it; a tap opens it.
+    let dragged = false;
+    document.addEventListener('pointerdown', e => {
+      const card = e.target.closest('.polaroid');
+      dragged = false;
+      if (!card || e.button || getComputedStyle(card).position !== 'absolute') return;
+      const wall = card.parentElement, from = [card.offsetLeft, card.offsetTop], start = [e.clientX, e.clientY], room = wall.clientWidth - card.offsetWidth;
+      let at2;
+      const move = ev => {
+        const dx = ev.clientX - start[0], dy = ev.clientY - start[1];
+        if (!dragged && Math.hypot(dx, dy) < 6) return;
+        dragged = true;
+        at2 = [Math.round(Math.max(0, Math.min(1, (from[0] + dx) / room)) * 1000) / 1000, Math.round(Math.max(0, from[1] + dy))];
+        card.style.setProperty('--x', at2[0]); card.style.setProperty('--y', `${at2[1]}px`); card.classList.add('lift');
+      };
+      const up = () => {
+        removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        const o = at2 && itemOf(card.dataset.v);
+        if (o) { o.at = at2; commit(); }
+      };
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && open && document.querySelector('.sheet')) { open = adding = renaming = ''; commit(); } });
+    // Own photo, shrunk so that backups and sync stay small.
+    const choosePhoto = id => {
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+      input.onchange = async () => {
+        try {
+          const bmp = await createImageBitmap(input.files[0]), k = Math.min(1, 420 / Math.max(bmp.width, bmp.height));
+          const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+          c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+          const o = itemOf(id);
+          if (o) { o.img = c.toDataURL('image/jpeg', .7); commit(); }
+        } catch { toast('Could not read that picture.'); }
+      };
+      input.click();
     };
 
     /* ---------- portfolio evidence ---------- */
@@ -345,6 +405,10 @@
       gotit: d => { const m = mistake(d.v); m.step++; m.next = ymd(add(now0, GAPS[m.step] || 0)); S.points += 5; },
       again: d => { const m = mistake(d.v); m.step = 0; m.next = ymd(add(now0, GAPS[0])); },
       delmiss: d => drop('mistakes', d.v), allmiss: () => { showAll = !showAll; },
+      pinopen: d => { if (dragged) { dragged = false; return false; } open = d.v; adding = renaming = ''; },
+      pinclose: () => { open = adding = renaming = ''; },
+      pinphoto: d => { choosePhoto(d.v); return false; },
+      pinplain: d => { delete itemOf(d.v).img; },
       lamp: d => { const t = examOf(d.v).topics[d.i]; t.l = (t.l + 1) % 3; },
       delexam: d => {
         if (!confirm('Remove this exam, its topics and scores?')) return false;
