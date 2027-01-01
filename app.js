@@ -528,7 +528,7 @@
 
   /* ---------- rendering ---------- */
   const names = ['Today', 'Study', 'Habits', 'Calendar', 'Finances', 'Events', 'Goals', 'Settings']; // Health, Year in dots and Monthly reset are left out of the menu
-  const addLink = location.hash.startsWith('#add=') ? location.hash : ''; // read before go() rewrites the address
+  const addLink = /^#(add|exams)=/.test(location.hash) ? location.hash : ''; // read before go() rewrites the address
   let tab = names.find(n => slug(n) === location.hash.slice(1).replace('homework', 'study')) || 'Today';
   function slug(n) { return n.toLowerCase().replace(/ /g, '-'); }
 
@@ -737,13 +737,14 @@
   setInterval(tick, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { pull(); tick(); } });
   go(tab);
-  // A link ending in #add=[["2027-01-11","Title"]] puts those days in the calendar, after asking. The part after # never leaves the device.
+  // A link ending in #add=[["2027-01-11","Title"]] puts those days in the calendar, after asking; #exams= also puts them on the Goals board. The part after # never leaves the device.
   if (addLink) {
     try {
-      const list = JSON.parse(decodeURIComponent(addLink.slice(5)));
-      if (confirm(`Add to your calendar?\n\n${list.map(([d, t]) => `${d}  ${t}`).join('\n')}`)) {
+      const exams = addLink.startsWith('#exams='), list = JSON.parse(decodeURIComponent(addLink.slice(addLink.indexOf('=') + 1)));
+      if (confirm(`${exams ? 'Add to your Goals board?' : 'Add to your calendar?'}\n\n${list.map(([d, t]) => `${d}  ${t}`).join('\n')}`)) {
         list.forEach(([d, t]) => { const [y, m, day] = d.split('-').map(Number), plans = (S.events[keyOf(new Date(y, m - 1, day))] ||= []); if (!plans.some(x => (x.t || x) === t)) plans.push({ t, c: 'matcha' }); });
-        save(); go('Calendar'); toast('Added.');
+        if (exams) list.forEach(([d, t]) => { if (!S.exams.some(e => e.t === t && e.d === d)) S.exams.push({ id: `cal-${d}-${t}`, t, d, target: 0, topics: [], scores: [] }); }); // same id on every device
+        save(); go(exams ? 'Goals' : 'Calendar'); toast('Added.');
       }
     } catch { toast('That link could not be read.'); }
   }
