@@ -269,7 +269,7 @@
         (S.events[iso(d)] ||= []).push(p.time ? { t: p.title, s: p.time, e: end, c: 'fuji' } : { t: p.title, c: 'fuji' });
       } else S.todos.push({ t: p.date ? `${p.title} · ${short(p.date)}` : p.title, done: false });
       toast('Saved · ' + say(p));
-      form.closest('dialog').close();
+      form.closest('dialog')?.close();
     }
     const fab = Object.assign(document.createElement('button'), { className: 'fab', innerHTML: I('<path d="M12 5v14M5 12h14"/>'), ariaLabel: 'Quick add or search', title: 'Quick add or search (⌘K)' });
     fab.dataset.act = 'capture';

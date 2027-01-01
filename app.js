@@ -201,30 +201,28 @@
         const due = [...open.filter(x => x.d && daysLeft(x.d) < 0), ...open.filter(x => x.d && daysLeft(x.d) >= 0), ...open.filter(x => !x.d)];
         const plans = [...plansOn(day).filter(p => !p.s), ...plansOn(day).filter(p => p.s).sort((x, y) => x.s.localeCompare(y.s))];
         const comp = (BRAIN.events || []).filter(x => S.approved[x.id] && x.d && daysLeft(x.d) >= 0).sort(byDate)[0];
-        const feel = S.mood[moodKey(day)], done = doneCount(), tick = I('<path d="M5 12.500l4.500 4.500L19 7.500"/>');
+        const soon = Array.from({ length: 14 }, (_, i) => add(day, i + 1)).flatMap(d => plansOn(d).filter(p => p.c !== 'sunset').map(p => [d, p])).slice(0, 3);
+        const done = doneCount(), tick = I('<path d="M5 12.500l4.500 4.500L19 7.500"/>');
         return `<div class="home-top">
             <div><p class="jp" lang="ja">${{ 'Good morning': 'おはようございます', 'Good afternoon': 'こんにちは', 'Good evening': 'こんばんは', 'Good night': 'おやすみなさい' }[hello]}</p>
               <h1>${hello}, ${esc(S.name)}</h1><p class="date">${fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })} · <time id="clock">${day.toTimeString().slice(0, 5)}</time></p></div>
             <button class="glass go-study" data-act="home" data-go="Study">${I('<path d="M8 5l11 7-11 7z"/>')}<span><b>${S.study ? `Studying ${esc(S.study.sub)}` : 'Start studying'}</b><small>${X.studied()} today · ${streak()} day streak</small></span></button>
           </div>
-        <div class="glance">
-          <button class="glass" data-act="water"><small>💧 Water</small><b>${S.water}<i>/8</i></b><small>tap to add</small></button>
-          <button class="glass" data-act="home" data-go="Health"><small>🌙 Sleep</small><b>${S.sleep ? hm(S.sleep) : '–'}</b><small>${S.workouts.length}/3 workouts</small></button>
-          <button class="glass" data-act="home" data-go="Finances"><small>💴 Spent today</small><b>${money(S.tx.filter(x => x.d === ymd(day)).reduce((n, x) => n + x.a, 0))}</b><small>${money(S.saved)} saved</small></button>
-          <button class="glass" data-act="home" data-go="Events"><small>🏆 Next event</small><b>${comp ? (daysLeft(comp.d) === 0 ? 'Today' : `${daysLeft(comp.d)}d`) : '–'}</b><small>${comp ? esc(comp.title) : 'approve one in Events'}</small></button>
-        </div>
         <div class="grid">
           ${card('Due next', `${open.length} homework`, `<ul class="list">${due.slice(0, 4).map(x => `<li class="hw"><button class="check" data-act="hw" data-v="${esc(x.id)}" aria-pressed="false" aria-label="Done: ${esc(x.title)}">${tick}</button><span>${esc(x.title)}</span>${badge(daysLeft(x.d))}</li>`).join('') || '<li class="empty">Nothing due.</li>'}
               ${X.dayItems()}</ul>
             ${due.length > 4 ? `<button class="link" data-act="home" data-go="Study">${due.length - 4} more</button>` : ''}`, 'span7')}
-          ${card('Today', plans.length ? `${plans.length} planned` : 'free day', `<ul class="list">${plans.map(p => `<li><button class="link" data-act="calopen" data-k="${p.k}" data-i="${p.i}"><b>${p.s || 'all day'}</b> ${esc(p.t)}</button></li>`).join('')}
-              ${S.todos.map((x, i) => `<li class="hw ${x.done ? 'done' : ''}"><button class="check" data-act="todo" data-i="${i}" aria-pressed="${x.done}" aria-label="Done: ${esc(x.t)}">${tick}</button><span>${esc(x.t)}</span><button class="x" data-act="deltodo" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button></li>`).join('')}</ul>
-            <form class="row" data-form="todo"><input name="t" placeholder="Add a task" aria-label="Add a task" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span5')}
+          ${card('Calendar', plans.length ? `${plans.length} today` : 'nothing today', `<ul class="list">${plans.map(p => `<li><button class="link" data-act="calopen" data-k="${p.k}" data-i="${p.i}"><b>${p.s || 'all day'}</b> ${esc(p.t)}</button></li>`).join('')}
+              ${soon.map(([d, p]) => `<li><button class="link" data-act="calopen" data-k="${p.k}" data-i="${p.i}">${esc(p.t)}</button><span class="due">${fmt(d, { weekday: 'short', day: 'numeric' })}</span></li>`).join('')}</ul>
+            <button class="btn" data-act="calnew" data-v="${ymd(day)}">+ Event</button>`, 'span5')}
+          ${card('To-do', `${S.todos.filter(x => !x.done).length} left`, `<ul class="list">${S.todos.map((x, i) => `<li class="hw ${x.done ? 'done' : ''}"><button class="check" data-act="todo" data-i="${i}" aria-pressed="${x.done}" aria-label="Done: ${esc(x.t)}">${tick}</button><span>${esc(x.t)}</span><button class="x" data-act="deltodo" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button></li>`).join('')}</ul>
+            <form class="row" data-form="todo"><input name="t" placeholder="Add a task" aria-label="Add a task" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span4')}
           ${card('Habits', `${done} of ${S.habits.length}`, `<div class="hchips">${S.habits.map((x, i) => `<span><button class="hchip ${x.on ? 'on' : ''}" data-act="habit" data-i="${i}" aria-pressed="${x.on}">${x.e} ${esc(x.t)}</button>${editing ? `<button class="x" data-act="delhabit" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button>` : ''}</span>`).join('')}</div>
             ${editing ? '<form class="row add" data-form="habit"><input name="t" placeholder="New habit" aria-label="New habit" required maxlength="40"><button class="btn dark">Add</button></form>' : ''}
-            <div class="home-foot"><div class="feel" role="group" aria-label="How do you feel?">${MOODS.map(([n, e], i) => `<button class="${feel === i + 1 ? 'on' : ''}" data-act="feel" data-v="${i + 1}" aria-pressed="${feel === i + 1}" aria-label="${n}" title="${n}">${e}</button>`).join('')}</div>
-              <input data-note="${iso(day)}" placeholder="On your mind" aria-label="On your mind" value="${esc(S.notes[iso(day)] || '')}">
-              <button class="link" data-act="edit">${editing ? 'Done' : 'Edit habits'}</button></div>`, 'span12')}
+            <button class="link" data-act="edit">${editing ? 'Done' : 'Edit habits'}</button>`, 'span4')}
+          ${card('Money', 'today', `<strong class="money">${money(S.tx.filter(x => x.d === ymd(day)).reduce((n, x) => n + x.a, 0))}</strong><p class="muted">${money(S.budget.reduce((n, b) => n + b[1], 0))} spent this month</p>
+            <form class="row" data-form="capture"><input type="hidden" name="kind" value="spend"><input name="t" placeholder="ข้าว 60" aria-label="What and how much" required maxlength="60"><button class="btn dark">Add</button></form>
+            <button class="link" data-act="home" data-go="Finances">Open money</button>`, 'span4')}
         </div>${day.getDay() === 0 ? `<div class="grid">${X.weekCard()}</div>` : ''}`;
       },
     },
@@ -501,7 +499,7 @@
   const monthNav = () => '<div class="row"><button class="round glass" data-act="month" data-v="-1" aria-label="Previous month">‹</button><button class="round glass" data-act="month" data-v="1" aria-label="Next month">›</button></div>';
 
   /* ---------- rendering ---------- */
-  const names = ['Today', ...Object.keys(Views).filter(n => n !== 'Today')]; // Study sits second
+  const names = ['Today', 'Study', 'Calendar', 'Finances', 'Events', 'Goals', 'Settings']; // Health, Year in dots and Monthly reset are left out of the menu
   let tab = names.find(n => slug(n) === location.hash.slice(1).replace('homework', 'study')) || 'Today';
   function slug(n) { return n.toLowerCase().replace(/ /g, '-'); }
 
@@ -524,7 +522,7 @@
     movePill();
     render(true);
   }
-  const MAIN = ['Today', 'Study', 'Events', 'Health'];
+  const MAIN = ['Today', 'Study', 'Calendar', 'Finances'];
   const applyRail = () => { document.body.classList.toggle('wide', !!S.wide); $('.widen').setAttribute('aria-expanded', !!S.wide); };
   applyRail();
   $('#tabs').innerHTML = names.map(n => `<button data-v="${n}" data-tip="${n}" aria-label="${n}" class="${MAIN.includes(n) ? 'main' : 'extra'}">${ICON[n]}<span>${n}</span></button>`).join('')

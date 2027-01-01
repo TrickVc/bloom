@@ -659,8 +659,8 @@ body:has(.lock) .side { display: none; }
   #tabs { gap: 2px; }
   #tabs button { justify-content: center; padding: 0; height: 42px; }
   #tabs button svg { width: 21px; height: 21px; }
-  #tabs button:nth-of-type(5), #tabs button:nth-of-type(8) { margin-top: 13px; }
-  #tabs button:nth-of-type(5)::before, #tabs button:nth-of-type(8)::before { content: ""; position: absolute; top: -8px; left: 14px; right: 14px; height: 1px; background: var(--edge); }
+  #tabs button:nth-of-type(5), #tabs button:nth-of-type(7) { margin-top: 13px; }
+  #tabs button:nth-of-type(5)::before, #tabs button:nth-of-type(7)::before { content: ""; position: absolute; top: -8px; left: 14px; right: 14px; height: 1px; background: var(--edge); }
   [data-tip]:not(body.wide *)::after { content: attr(data-tip); position: absolute; left: calc(100% + 16px); top: 50%; translate: -6px -50%; background: #1f2a4d; color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; padding: 6px 11px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .18s, translate .18s; z-index: 9; }
   #tabs button[aria-current="page"]:not(body.wide *)::after { display: block; width: auto; height: auto; margin: 0; }
   [data-tip]:not(body.wide *):is(:hover, :focus-visible)::after { opacity: 1; translate: 0 -50%; }
@@ -734,9 +734,5 @@ form[data-form="stodo"] select { min-height: 40px; padding: 0 12px; border-radiu
 .feel { display: flex; gap: 4px; } .feel button { width: 38px; height: 38px; border-radius: 50%; font-size: 19px; opacity: .6; } .feel button.on { opacity: 1; background: var(--solid); box-shadow: var(--shadow); }
 .home-foot input { flex: 1 1 200px; }
 @media (max-width: 600px) { .go-study { width: 100%; } }
-.glance { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
-.glance button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; border-radius: 24px; text-align: left; min-width: 0; }
-.glance b { font-size: 28px; font-weight: 800; line-height: 1.1; } .glance b i { font-style: normal; font-size: 15px; color: var(--soft); }
-.glance small { font-weight: 700; color: var(--soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 700px) { .glance { grid-template-columns: repeat(2, 1fr); } }
+.money { font-size: 36px; font-weight: 800; line-height: 1.1; }
 .hw > .due { margin-left: auto; }
