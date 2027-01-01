@@ -740,7 +740,7 @@
     const c = $('#clock'); if (c) c.textContent = d.toTimeString().slice(0, 5);
     if (document.documentElement.dataset.time !== shown()) { applyTime(); if (tab === 'Today' && !editing) render(); }
   };
-  setInterval(tick, 15000);
+  setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { pull(); tick(); } });
   go(tab);
   // A link ending in #add=[["2027-01-11","Title"]] puts those days in the calendar, after asking; #exams= also puts them on the Goals board. The part after # never leaves the device.
