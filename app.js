@@ -88,8 +88,6 @@
     return n;
   };
   function moveClimber() {
-    const ring = $('.dayring');
-    ring.style.setProperty('--p', doneCount() / Math.max(1, S.habits.length)); $('span', ring).textContent = doneCount();
     $$('#garden .bloomer').forEach((f, i) => f.classList.toggle('on', i < doneCount()));
   }
   const applyTime = () => { document.documentElement.dataset.time = time(); };
@@ -320,7 +318,7 @@
               <form class="row" data-form="income"><input name="t" placeholder="Income, e.g. allowance" required maxlength="30"><input name="a" type="number" min="1" placeholder="${esc(S.currency)}" required class="narrow"><button class="btn">Add</button></form>
               <ul class="list">${S.income.map(([t, a, m], i) => m !== S.budgetMonth ? '' : `<li><span>${esc(t)}</span><b class="dotfont">${money(a)}</b><button class="x" data-act="delincome" data-i="${i}" aria-label="Delete">×</button></li>`).join('')}</ul>`, 'span8')}
           ${card('Budget', budEdit ? 'change a name or monthly limit' : 'tap a category, then add what you spent', `${budEdit
-              ? `${S.budget.map(([t, , max], i) => `<div class="budedit"><input data-bud="${i}" data-f="0" value="${esc(t)}" maxlength="18" aria-label="Category name"><input data-bud="${i}" data-f="2" type="number" min="0" value="${max}" aria-label="Limit for ${esc(t)}"></div>`).join('')}<button class="link" data-act="budadd">+ Add category</button><button class="link" data-act="budreset">Reset this month to 0</button>`
+              ? `${S.budget.map(([t, , max], i) => `<div class="budedit"><input data-bud="${i}" data-f="0" value="${esc(t)}" maxlength="18" aria-label="Category name"><input data-bud="${i}" data-f="2" type="number" min="0" value="${max}" aria-label="Limit for ${esc(t)}"></div>`).join('')}<button class="link" data-act="budadd">+ Add category</button>`
               : S.budget.map(([t, v, max], i) => `<button class="bud ${cat === i ? 'on' : ''}" data-act="cat" data-i="${i}"><span>${esc(t)}</span><span class="bar"><i class="${v > max ? 'over' : ''}" style="width:${Math.min(1, v / (max || 1)) * 100}%"></i></span><span>${money(v)} / ${max}</span></button>`).join('')}
               <button class="link" data-act="budedit">${budEdit ? 'Done' : 'Edit budget'}</button>
               <form class="row" data-form="spend"><input name="t" placeholder="What for?" aria-label="What for" maxlength="40"><input name="a" type="number" min="1" placeholder="${esc(S.currency)} ${S.budget[cat][0]}" aria-label="Amount" required class="narrow"><button class="btn dark">Add</button></form>
@@ -617,7 +615,7 @@
     goal: d => { const g = S.goals[d.i]; g.v = Math.max(0, Math.min(g.of, g.v + +d.v)); }, delgoal: d => S.goals.splice(d.i, 1),
     coin: d => { S.saved += +d.v; setTimeout(() => $('.jar')?.classList.add('drop')); },
     takeout: () => { const a = +prompt(`How much to take out? You have ${S.currency}${S.saved.toLocaleString('en-US')}.`); if (a > 0) S.saved = Math.max(0, S.saved - a); },
-    delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; }, budedit: () => { budEdit = !budEdit; }, budadd: () => { S.budget.push(['New', 0, 100]); }, budreset: () => { if (!confirm('Set this month’s spending to 0 and clear this month’s list?')) return false; S.budget.forEach(b => { b[1] = 0; }); S.tx = S.tx.filter(x => !String(x.d).startsWith(S.budgetMonth)); budEdit = false; },
+    delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; }, budedit: () => { budEdit = !budEdit; }, budadd: () => { S.budget.push(['New', 0, 100]); },
     nospend: d => { const i = S.nospend.indexOf(d.v); i < 0 ? S.nospend.push(d.v) : S.nospend.splice(i, 1); },
     morehw: () => { moreHw = !moreHw; },
     home: d => { go(d.go || 'Today'); return false; },
