@@ -779,14 +779,3 @@ form[data-form="stodo"] select { min-height: 40px; padding: 0 12px; border-radiu
 
 .budedit { display: grid; grid-template-columns: 1fr 112px; gap: 10px; }
 .budedit input { min-width: 0; font-size: 16px; padding: 9px 14px; background: var(--well); }
-
-/* ---------- the side bar opens while the mouse is on it, over the page ---------- */
-@media (min-width: 901px) and (hover: hover) {
-  body:not(.wide) .side:hover { width: 228px; transition-delay: .08s; background-color: rgba(255,255,255,.86); }
-  [data-time="night"] body:not(.wide) .side:hover, body:not(.wide) .side:hover:is([data-time="night"] *) { background-color: rgba(38,48,95,.94); }
-  body:not(.wide) .side:hover .brand { justify-content: flex-start; padding-inline: 6px; }
-  body:not(.wide) .side:hover :is(.brand p, .quick span, #tabs button span) { display: block; white-space: nowrap; }
-  body:not(.wide) .side:hover #tabs button { justify-content: flex-start; padding: 0 16px; }
-  body:not(.wide) .side:hover .brand b { font-size: 30px; }
-  .side:hover [data-tip]::after, .side:hover #tabs button::after { display: none !important; }
-}
