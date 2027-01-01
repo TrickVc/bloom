@@ -247,10 +247,10 @@
               ${soon.map(([d, p]) => `<li><button class="link" data-act="calopen" data-k="${p.k}" data-i="${p.i}">${esc(p.t)}</button><span class="due">${fmt(d, { weekday: 'short', day: 'numeric' })}</span></li>`).join('')}</ul>
             <button class="btn" data-act="calnew" data-v="${ymd(day)}">+ Event</button>`, 'span5')}
           ${card('To-do', `${S.todos.filter(x => !x.done).length} left`, `<ul class="list">${S.todos.map((x, i) => `<li class="hw ${x.done ? 'done' : ''}"><button class="check" data-act="todo" data-i="${i}" aria-pressed="${x.done}" aria-label="Done: ${esc(x.t)}">${tick}</button><span>${esc(x.t)}</span><button class="x" data-act="deltodo" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button></li>`).join('')}</ul>
-            <form class="row" data-form="todo"><input name="t" placeholder="Add a task" aria-label="Add a task" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span4')}
+            <form class="row" data-form="todo"><input name="t" placeholder="Add a task" aria-label="Add a task" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span6')}
           ${card('Money', 'today', `<strong class="money">${money(S.tx.filter(x => x.d === ymd(day)).reduce((n, x) => n + x.a, 0))}</strong><p class="muted">${money(S.budget.reduce((n, b) => n + b[1], 0))} spent this month</p>
             <form class="row" data-form="capture"><input type="hidden" name="kind" value="spend"><input name="t" placeholder="ข้าว 60" aria-label="What and how much" required maxlength="60"><button class="btn dark">Add</button></form>
-            <button class="link" data-act="home" data-go="Finances">Open money</button>`, 'span4')}
+            <button class="link" data-act="home" data-go="Finances">Open money</button>`, 'span6')}
         </div>${day.getDay() === 0 ? `<div class="grid">${X.weekCard()}</div>` : ''}`;
       },
     },
