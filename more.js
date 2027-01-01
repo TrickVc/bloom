@@ -1,0 +1,302 @@
+// Study and life extras: quick capture + search, backup, focus by subject, mistake log, exams, portfolio, weekly review.
+(() => {
+  const DAY = 864e5;
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const iso = d => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const at = s => new Date(s + 'T00:00:00');
+  const GAPS = [1, 3, 7, 21]; // days until a mistake comes back
+
+  /* ---------- quick capture: one line in, Thai or English ---------- */
+  function parse(text, base = new Date()) {
+    let t = ` ${text.trim()} `, date = '', time = '';
+    const cut = (re, fn) => { const m = t.match(re); if (!m || fn(m) === false) return false; t = t.replace(m[0], ' '); return true; };
+    const on = d => { date = ymd(d); };
+    const week = (w, next) => on(add(base, ((w - base.getDay() + 7) % 7 || 7) + (next && (w - base.getDay() + 7) % 7 && w > base.getDay() ? 7 : 0)));
+    cut(/\s(day after tomorrow)(?=\s)|(วัน)?มะรืน(นี้)?/i, () => on(add(base, 2)))
+      || cut(/\s(tomorrow|tmr|tmrw)(?=\s)|(วัน)?พรุ่งนี้/i, () => on(add(base, 1)))
+      || cut(/\s(today|tonight)(?=\s)|วันนี้/i, () => on(base))
+      || cut(/\s(next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|(?:sun|mon|tues?|wed|thur?s?|fri|sat)(?=\s+$|\s+(?:at\s)?\d))(?=\s)/i, m => week(['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'].indexOf(m[2].slice(0, 2).toLowerCase()), !!m[1]))
+      || cut(/(วัน)?(จันทร์|อังคาร|พุธ|พฤหัส(บดี)?|ศุกร์|เสาร์)(นี้|หน้า)?|วันอาทิตย์(นี้|หน้า)?/, m => {
+        const w = m[0].includes('อาทิตย์') ? 0 : ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'].findIndex(x => m[0].includes(x)) + 1;
+        if (w === base.getDay() && m[0].includes('นี้')) on(base); else week(w, m[0].includes('หน้า'));
+      })
+      || cut(/\s(\d{1,2})\/(\d{1,2})(\/(\d{4}))?(?=\s)/, m => {
+        const d = new Date(+(m[4] || base.getFullYear()), m[2] - 1, +m[1]);
+        if (d.getMonth() !== m[2] - 1) return false;
+        if (!m[4] && d < add(base, -30)) d.setFullYear(d.getFullYear() + 1);
+        on(d);
+      });
+    const clock = (h, m) => { if (h > 23 || m > 59) return false; time = `${pad(h)}:${pad(m)}`; };
+    cut(/\s(at\s+)?(\d{1,2})([:.](\d{2}))?\s?(am|pm)(?=\s)/i, m => clock((+m[2] % 12) + (m[5].toLowerCase() === 'pm' ? 12 : 0), +(m[4] || 0)))
+      || cut(/(\s(at\s+)?|เวลา\s?)(\d{1,2})[:.](\d{2})(\s?น\.)?(?=\s)/i, m => clock(+m[3], +m[4]));
+    let kind = '', amount = 0;
+    const money = t.match(/฿\s?(\d+)|(\d+)\s?(บาท|baht|thb|฿)/i), verb = /^\s*(จ่าย|ซื้อ|spent|spend|paid)/i;
+    if (money || (verb.test(t) && /\d+/.test(t))) {
+      amount = +(money ? money[1] || money[2] : t.match(/\d+/)[0]);
+      kind = 'spend';
+      t = t.replace(money ? money[0] : String(amount), ' ').replace(verb, ' ');
+    } else if (cut(/\s(hw|homework)(?=\s)|การบ้าน/i, () => {})) kind = 'hw';
+    else if (cut(/^\s*(todo|task)(?=\s)/i, () => {})) kind = 'todo';
+    else kind = date || time ? 'event' : 'todo';
+    const title = t.replace(/\s+/g, ' ').trim() || text.trim();
+    return { kind, title: title.slice(0, 80), date, time, amount };
+  }
+
+  window.Extra = ctx => {
+    const { S, esc, card, money, toast, commit, I } = ctx;
+    const today = new Date(), now0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const left = d => Math.round((at(d) - now0) / DAY);
+    const short = d => at(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const until = d => { const n = left(d); return n < 0 ? 'passed' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : `${n} days`; };
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    ['focusLog', 'mistakes', 'exams', 'portfolio'].forEach(k => { S[k] ||= []; });
+    S.weekly ||= {};
+    const subjects = () => [...new Set([...S.focusLog.map(x => x.sub), ...S.mistakes.map(x => x.sub), 'Math', 'English', 'Physics', 'Chemistry', 'Biology'])].filter(Boolean);
+    const datalist = () => `<datalist id="subjects">${subjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
+    const x = (act, v, label) => `<button class="x" data-act="${act}" data-v="${esc(v)}" aria-label="Delete ${esc(label)}">×</button>`;
+
+    /* ---------- focus by subject ---------- */
+    let sub = '', len = 25;
+    const monday = () => add(now0, -((now0.getDay() + 6) % 7));
+    const thisWeek = d => d >= ymd(monday()) && d <= ymd(add(monday(), 6));
+    const bySubject = () => Object.entries(S.focusLog.filter(f => thisWeek(f.d)).reduce((a, f) => { a[f.sub || 'Other'] = (a[f.sub || 'Other'] || 0) + f.m; return a; }, {})).sort((a, b) => b[1] - a[1]);
+    const dur = m => (m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`);
+    const focusExtras = running => `<div class="row fx"><input id="sub" list="subjects" placeholder="Subject" aria-label="Subject" maxlength="24" value="${esc(running?.sub ?? sub)}" ${running ? 'disabled' : ''}>${datalist()}
+        <div class="vseg">${[25, 50, 90].map(m => `<button class="${len === m ? 'on' : ''}" data-act="len" data-v="${m}" ${running ? 'disabled' : ''}>${m}m</button>`).join('')}</div></div>`;
+    const subjectBars = () => {
+      const list = bySubject(), top = list[0]?.[1] || 1;
+      return list.length ? `<div class="subs"><p class="muted">Focused this week</p>${list.slice(0, 6).map(([n, m]) => `<div class="sub-bar"><span>${esc(n)}</span><i><b style="width:${(m / top) * 100}%"></b></i><span>${dur(m)}</span></div>`).join('')}</div>` : '';
+    };
+
+    /* ---------- mistake log ---------- */
+    const dueMistakes = () => S.mistakes.filter(m => m.step < GAPS.length && m.next <= ymd(now0));
+    let showAll = false;
+    const mistakeCard = () => {
+      const due = dueMistakes(), rest = S.mistakes.filter(m => !due.includes(m));
+      const row = (m, isDue) => `<li class="miss"><div><h3>${esc(m.q)}</h3><p class="muted">${esc(m.sub || 'Study')} · ${m.step >= GAPS.length ? 'mastered' : isDue ? 'try it again without looking' : `back ${short(m.next)}`}</p>
+          ${m.fix ? `<details><summary>Show the fix</summary><p>${esc(m.fix)}</p></details>` : ''}</div>
+          ${isDue ? `<button class="btn dark" data-act="gotit" data-v="${esc(m.id)}">Got it</button><button class="btn" data-act="again" data-v="${esc(m.id)}">Again</button>` : ''}${x('delmiss', m.id, m.q)}</li>`;
+      return card('Mistake log', due.length ? `${due.length} to review today` : 'comes back after 1, 3, 7 and 21 days', `
+        <ul class="list">${due.map(m => row(m, true)).join('')}${showAll ? rest.map(m => row(m, false)).join('') : ''}</ul>
+        ${rest.length ? `<button class="link" data-act="allmiss">${showAll ? 'Hide' : `Show the other ${rest.length}`}</button>` : ''}
+        <form class="row" data-form="miss"><input name="sub" list="subjects" placeholder="Subject" aria-label="Subject" maxlength="24" class="narrow">${datalist()}<input name="q" placeholder="What did you get wrong?" aria-label="The mistake" required maxlength="140"><input name="fix" placeholder="The right way" aria-label="The fix" maxlength="200"><button class="btn dark">Add</button></form>`, 'span12');
+    };
+
+    /* ---------- exams and applications ---------- */
+    const LAMP = ['Weak', 'Okay', 'Solid'];
+    const upcoming = () => S.exams.filter(e => left(e.d) >= 0).sort((a, b) => a.d.localeCompare(b.d));
+    const nextTopic = e => e.topics.find(t => t.l === 0) || e.topics.find(t => t.l === 1);
+    const chart = e => {
+      if (!e.scores.length) return '';
+      const vals = e.scores.map(s => s.v), top = Math.max(...vals, e.target || 0) || 1;
+      const pt = (v, i) => `${vals.length === 1 ? 100 : (i / (vals.length - 1)) * 200},${50 - (v / top) * 46}`;
+      const last = vals[vals.length - 1];
+      return `<div class="scores"><svg viewBox="-4 0 208 54" preserveAspectRatio="none" aria-hidden="true">${e.target ? `<line x1="0" x2="200" y1="${50 - (e.target / top) * 46}" y2="${50 - (e.target / top) * 46}"/>` : ''}<polyline points="${vals.map(pt).join(' ')}${vals.length === 1 ? ` 104,${50 - (vals[0] / top) * 46}` : ''}"/></svg>
+        <p class="muted">Last ${last}${e.target ? ` · target ${e.target}${last >= e.target ? ', reached' : ''}` : ''}</p></div>`;
+    };
+    const examCards = () => {
+      const list = [...upcoming(), ...S.exams.filter(e => left(e.d) < 0)];
+      return `<h2 class="span12 closed-title">Exams and applications</h2>${list.map(e => {
+        const t = left(e.d) >= 0 && nextTopic(e);
+        return card(esc(e.t), `${short(e.d)} · ${until(e.d)}`, `${t ? `<p class="next">Study next: <b>${esc(t.n)}</b></p>` : ''}
+          <div class="pills">${e.topics.map((c, i) => `<button class="btn unit l${c.l}" data-act="lamp" data-v="${esc(e.id)}" data-i="${i}" title="Tap to change">${esc(c.n)} · ${LAMP[c.l]}</button>`).join('')}</div>
+          <form class="row" data-form="topic" data-id="${esc(e.id)}"><input name="n" placeholder="Add a topic or document" aria-label="Topic or document" required maxlength="40"><button class="btn">Add</button></form>
+          ${chart(e)}<form class="row" data-form="score" data-id="${esc(e.id)}"><input name="v" type="number" step="any" min="0" placeholder="Practice score" aria-label="Practice score" required><button class="btn">Log</button></form>
+          <button class="link" data-act="delexam" data-v="${esc(e.id)}">Remove</button>`, 'span6');
+      }).join('')}
+      ${card('New exam or deadline', 'also goes on your calendar', '<form class="row" data-form="exam"><input name="t" placeholder="e.g. AP Calculus BC" aria-label="Name" required maxlength="50"><input name="d" type="date" class="date-in" required aria-label="Date"><input name="target" type="number" step="any" min="0" placeholder="Target score" aria-label="Target score" class="narrow"><button class="btn dark">Add</button></form>', 'span6')}`;
+    };
+
+    /* ---------- portfolio evidence ---------- */
+    let prefill = '';
+    const portfolioCard = () => card('Portfolio log', S.portfolio.length ? `${S.portfolio.length} saved` : 'write it down while you still remember', `
+      <ul class="list">${S.portfolio.map(p => `<li class="miss"><div><h3>${esc(p.t)}</h3><p class="muted">${esc([p.role, p.result, short(p.d)].filter(Boolean).join(' · '))}</p>${/^https:\/\//.test(p.link) ? `<a href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Proof ↗</a>` : ''}</div>${x('delport', p.id, p.t)}</li>`).join('')}</ul>
+      <form class="row" data-form="port"><input name="t" placeholder="Activity or award" aria-label="Activity" required maxlength="80" value="${esc(prefill)}"><input name="role" placeholder="Your role" aria-label="Your role" maxlength="40"><input name="result" placeholder="Result or number" aria-label="Result" maxlength="80"><input name="link" type="url" placeholder="Proof link" aria-label="Proof link"><button class="btn dark">Save</button></form>
+      ${S.portfolio.length ? '<button class="btn" data-act="copyport">Copy all</button>' : ''}`, 'span12');
+
+    /* ---------- weekly review ---------- */
+    const weekCard = () => {
+      const k = ymd(monday()), w = S.weekly[k] || {};
+      const focus = S.focusLog.filter(f => thisWeek(f.d)).reduce((a, f) => a + f.m, 0);
+      let habits = S.habits.filter(h => h.on).length;
+      for (let d = monday(); d < now0; d = add(d, 1)) habits += S.history?.[iso(d)]?.[2] || 0;
+      const spent = S.tx.filter(t => thisWeek(t.d)).reduce((a, t) => a + t.a, 0);
+      const slipped = ctx.allHomework().filter(h => h.d && left(h.d) < 0 && !S.hwDone[h.id] && h.group !== 'check');
+      const ahead = ctx.allHomework().filter(h => h.d && left(h.d) >= 0 && left(h.d) <= 7 && !S.hwDone[h.id]);
+      return card('This week · 振り返り', `from ${short(k)}`, `<p class="daylog"><span>⏱ ${dur(focus)} focus</span><span>🌸 ${habits} habit ticks</span><span>💴 ${money(spent)} spent</span><span>📚 ${ahead.length} due in 7 days</span>${slipped.length ? `<span>⚠ ${slipped.length} overdue</span>` : ''}</p>
+        <div class="week-q"><label>One win<textarea data-week="win" data-k="${k}" rows="2">${esc(w.win || '')}</textarea></label>
+        <label>Top three for next week<textarea data-week="next" data-k="${k}" rows="3">${esc(w.next || '')}</textarea></label></div>`, 'span12');
+    };
+
+    /* ---------- backup ---------- */
+    const backupCard = () => {
+      const ago = S.backupAt ? Math.round((now0 - at(S.backupAt)) / DAY) : null;
+      return card('Backup and move', ago === null ? 'no backup yet' : ago ? `last backup ${ago} day${ago > 1 ? 's' : ''} ago` : 'backed up today', `<p class="muted">Save a file here, then load it on your other device. Loading adds what is missing and keeps what you have, so something you deleted can come back.</p>
+        <div class="pills"><button class="btn dark" data-act="export">Save a backup file</button><label class="btn">Load a backup<input type="file" id="restore" accept=".json,application/json" hidden></label></div>`, 'span12');
+    };
+    function merge(mine, theirs, key = '') {
+      if (Array.isArray(mine) && Array.isArray(theirs)) {
+        if (key === 'budget') return mine.map((b, i) => [b[0], Math.max(b[1], theirs[i]?.[1] || 0), b[2]]);
+        if (key === 'week') return mine;
+        const id = v => (v && typeof v === 'object' && !Array.isArray(v) ? v.id || v.t && `${v.t}|${v.s || ''}|${v.d || ''}` : '') || JSON.stringify(v);
+        const seen = new Set(mine.map(id));
+        return [...mine, ...theirs.filter(v => !seen.has(id(v)))];
+      }
+      if (mine && theirs && typeof mine === 'object' && typeof theirs === 'object') {
+        const out = { ...mine };
+        for (const k of Object.keys(theirs)) out[k] = k in out ? merge(out[k], theirs[k], k) : theirs[k];
+        return out;
+      }
+      return mine === '' || mine === undefined || mine === null ? theirs : mine;
+    }
+    function restore(text) {
+      let file;
+      try { file = JSON.parse(text); } catch { return toast('That file is not a Bloom backup.'); }
+      if (file?.app !== 'bloom' || !file.data?.habits) return toast('That file is not a Bloom backup.');
+      const keep = { day: S.day, weekOf: S.weekOf, timer: S.timer };
+      const data = { ...file.data };
+      if (data.day !== S.day) Object.assign(data, { water: 0, sleep: 0, steps: 0, habits: data.habits.map(h => ({ ...h, on: false })) });
+      for (const k of ['water', 'sleep', 'steps', 'points', 'saved']) data[k] = S[k] = Math.max(+S[k] || 0, +data[k] || 0);
+      const on = new Set(data.habits.filter(h => h.on).map(h => h.t));
+      Object.assign(S, merge({ ...S }, data), keep);
+      S.habits.forEach(h => { if (on.has(h.t)) h.on = true; });
+      commit();
+      toast('Backup loaded.');
+    }
+
+    /* ---------- quick capture + search ---------- */
+    const KINDS = { todo: 'To-do', hw: 'Homework', event: 'Event', spend: 'Spending' };
+    const say = p => `${KINDS[p.kind]}: ${p.title}${p.kind === 'spend' ? ` · ${money(p.amount)}` : p.date ? ` · ${short(p.date)}` : ''}${p.kind === 'event' && p.time ? ` ${p.time}` : ''}`;
+    const index = () => [
+      ...ctx.allHomework().map(h => ['Homework', `${h.title} ${h.cls || ''}`, h.d, 'Homework']),
+      ...S.todos.map(t => ['To-do', t.t, '', 'Today']),
+      ...Object.entries(S.events).flatMap(([k, list]) => { const [y, m, d] = k.split('-'); return list.map(p => ['Calendar', p.t || p, `${y}-${pad(m)}-${pad(d)}`, 'Calendar']); }),
+      ...(window.GCAL || []).map(g => ['Google', g.t, g.d, 'Calendar']),
+      ...ctx.competitions().map(e => ['Event', e.title, e.d, 'Events']),
+      ...S.mistakes.map(m => ['Mistake', `${m.sub} ${m.q} ${m.fix}`, '', 'Homework']),
+      ...S.exams.map(e => ['Exam', e.t, e.d, 'Goals']),
+      ...S.portfolio.map(p => ['Portfolio', `${p.t} ${p.role} ${p.result}`, p.d, 'Events']),
+      ...S.tx.map(t => ['Spending', `${t.t} ${t.a}`, t.d, 'Finances']),
+      ...Object.entries(S.notes).filter(([, v]) => v).map(([, v]) => ['Note', v, '', 'Today']),
+    ];
+    const results = q => {
+      const s = q.trim().toLowerCase();
+      if (s.length < 2) return '';
+      return index().filter(r => r[1].toLowerCase().includes(s)).slice(0, 8).map(([type, text, d, page]) => `<li><button type="button" class="link" data-page="${page}" data-d="${d || ''}"><small>${type}</small> ${esc(text.slice(0, 70))}${d ? ` <small>${short(d)}</small>` : ''}</button></li>`).join('');
+    };
+    function capture() {
+      if (document.querySelector('dialog[open]')) return;
+      const el = document.createElement('dialog');
+      el.className = 'evsheet glass capture';
+      el.innerHTML = `<form data-form="capture"><h2>Quick add or search</h2>
+        <input name="t" autocomplete="off" aria-label="Quick add or search" placeholder="math hw fri · ข้าว 60 บาท · นัดหมอฟัน พรุ่งนี้ 15:00" maxlength="120" autofocus>
+        <p class="preview muted" aria-live="polite"></p>
+        <div class="pills">${[['', 'Auto'], ...Object.entries(KINDS)].map(([k, n], i) => `<label class="pick"><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}><span>${n}</span></label>`).join('')}</div>
+        <ul class="list found"></ul>
+        <div class="row"><button type="button" class="btn" data-x="close">Close</button><button class="btn dark">Save</button></div></form>`;
+      const form = el.firstElementChild;
+      el.addEventListener('input', () => {
+        const q = form.elements.t.value, p = q.trim() && parse(q);
+        if (p && form.elements.kind.value) p.kind = form.elements.kind.value;
+        el.querySelector('.preview').textContent = p ? say(p) : '';
+        el.querySelector('.found').innerHTML = results(q);
+      });
+      el.addEventListener('click', e => {
+        const hit = e.target.closest('[data-page]');
+        if (hit) { el.close(); ctx.open(hit.dataset.page, hit.dataset.d); }
+        else if (e.target.dataset.x || e.target === el) el.close();
+      });
+      el.addEventListener('close', () => el.remove());
+      document.body.append(el);
+      el.showModal();
+    }
+    function save(f, form) {
+      const p = parse(f.t || '');
+      if (!f.t?.trim()) return;
+      if (f.kind) p.kind = f.kind;
+      if (p.kind === 'spend') {
+        if (!p.amount) p.amount = +(p.title.match(/\d+/)?.[0] || 0);
+        if (!p.amount) return toast('Add an amount, e.g. ข้าว 60 บาท');
+        const name = /ข้าว|อาหาร|น้ำ|ชา|กาแฟ|ขนม|food|lunch|dinner|coffee|tea|snack/i.test(p.title) ? 'Food' : /รถ|bts|mrt|แท็กซี่|grab|bus|taxi|train/i.test(p.title) ? 'Transport' : 'Other';
+        const c = Math.max(0, S.budget.findIndex(b => b[0] === name));
+        S.budget[c][1] += p.amount;
+        S.tx.unshift({ d: p.date || ymd(new Date()), c, a: p.amount, t: p.title });
+      } else if (p.kind === 'hw') S.homework.push({ id: 'mine-' + Date.now(), title: p.title, cls: '', d: p.date, mine: true });
+      else if (p.kind === 'event') {
+        const d = p.date ? at(p.date) : new Date();
+        const end = p.time && (+p.time.slice(0, 2) < 23 ? pad(+p.time.slice(0, 2) + 1) + p.time.slice(2) : '23:59');
+        (S.events[iso(d)] ||= []).push(p.time ? { t: p.title, s: p.time, e: end, c: 'fuji' } : { t: p.title, c: 'fuji' });
+      } else S.todos.push({ t: p.date ? `${p.title} · ${short(p.date)}` : p.title, done: false });
+      toast('Saved · ' + say(p));
+      form.closest('dialog').close();
+    }
+    const fab = Object.assign(document.createElement('button'), { className: 'fab', innerHTML: I('<path d="M12 5v14M5 12h14"/>'), ariaLabel: 'Quick add or search', title: 'Quick add or search (⌘K)' });
+    fab.dataset.act = 'capture';
+    document.body.append(fab);
+
+    /* ---------- events ---------- */
+    const examOf = id => S.exams.find(e => e.id === id);
+    const mistake = id => S.mistakes.find(m => m.id === id);
+    const drop = (k, id) => { S[k] = S[k].filter(v => v.id !== id); };
+    document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); capture(); } });
+    document.addEventListener('input', e => {
+      const t = e.target;
+      if (t.id === 'sub') sub = t.value;
+      if (t.dataset.week) { (S.weekly[t.dataset.k] ||= {})[t.dataset.week] = t.value; ctx.save(); }
+    });
+    document.addEventListener('change', async e => { if (e.target.id === 'restore' && e.target.files[0]) restore(await e.target.files[0].text()); });
+
+    const acts = {
+      capture: () => { capture(); return false; },
+      len: d => { len = +d.v; },
+      gotit: d => { const m = mistake(d.v); m.step++; m.next = ymd(add(now0, GAPS[m.step] || 0)); S.points += 5; },
+      again: d => { const m = mistake(d.v); m.step = 0; m.next = ymd(add(now0, GAPS[0])); },
+      delmiss: d => drop('mistakes', d.v), allmiss: () => { showAll = !showAll; },
+      lamp: d => { const t = examOf(d.v).topics[d.i]; t.l = (t.l + 1) % 3; },
+      delexam: d => {
+        if (!confirm('Remove this exam, its topics and scores?')) return false;
+        drop('exams', d.v);
+        for (const k of Object.keys(S.events)) { S.events[k] = S.events[k].filter(p => p.x !== d.v); if (!S.events[k].length) delete S.events[k]; }
+      },
+      delport: d => drop('portfolio', d.v),
+      toport: d => { prefill = ctx.competitions().find(e => e.id === d.v)?.title || ''; ctx.open('Events'); setTimeout(() => document.querySelector('[data-form="port"] input[name="role"]')?.focus()); return false; },
+      copyport: () => {
+        const text = S.portfolio.map(p => [p.t, p.role && `Role: ${p.role}`, p.result && `Result: ${p.result}`, `Date: ${p.d}`, p.link].filter(Boolean).join('\n')).join('\n\n');
+        navigator.clipboard.writeText(text).then(() => toast('Copied.'), () => toast('Could not copy here.'));
+        return false;
+      },
+      export: () => {
+        S.backupAt = ymd(now0);
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([JSON.stringify({ app: 'bloom', at: new Date().toISOString(), data: S })], { type: 'application/json' })), download: `bloom-backup-${S.backupAt}.json` });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      },
+    };
+    const forms = {
+      capture: save,
+      miss: f => S.mistakes.unshift({ id: uid(), sub: f.sub.trim(), q: f.q, fix: f.fix, step: 0, next: ymd(add(now0, GAPS[0])) }),
+      exam: f => {
+        const id = uid();
+        S.exams.push({ id, t: f.t, d: f.d, target: +f.target || 0, topics: [], scores: [] });
+        (S.events[iso(at(f.d))] ||= []).push({ t: f.t, c: 'sunset', x: id });
+      },
+      topic: (f, form) => examOf(form.dataset.id).topics.push({ n: f.n, l: 0 }),
+      score: (f, form) => examOf(form.dataset.id).scores.push({ d: ymd(now0), v: +f.v }),
+      port: f => { S.portfolio.unshift({ id: uid(), t: f.t, role: f.role, result: f.result, link: f.link, d: ymd(now0) }); prefill = ''; },
+    };
+
+    return {
+      acts, forms, focusExtras, subjectBars, mistakeCard, examCards, portfolioCard, weekCard, backupCard,
+      length: () => len, subject: () => sub.trim(),
+      logFocus: t => S.focusLog.push({ d: ymd(new Date(t.start)), m: Math.round((t.end - t.start) / 60000), sub: t.sub || '' }),
+      dayItems: () => {
+        const e = upcoming()[0], due = dueMistakes().length, t = e && nextTopic(e);
+        return `${e ? `<li><button class="link" data-act="home" data-go="Goals">🎯 ${esc(e.t)}${t ? ` · next: ${esc(t.n)}` : ''}</button><span class="due ${left(e.d) <= 7 ? 'soon' : ''}">${until(e.d)}</span></li>` : ''}
+          ${due ? `<li><button class="link" data-act="home" data-go="Homework">✏️ ${due} mistake${due > 1 ? 's' : ''} to review</button></li>` : ''}`;
+      },
+    };
+  };
+  window.Extra.parse = parse;
+})();

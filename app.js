@@ -25,7 +25,7 @@
     nospend: [],
     events: { '2027-1-1': ['New year reset'], '2027-1-8': ['Study plan review'] },
     goals: [{ t: 'Read 24 books', v: 1, of: 24 }, { t: 'Hike 10 new trails', v: 0, of: 10 }, { t: 'Save for a trip', v: 3, of: 12 }],
-    mood: {}, notes: {}, approved: {}, reset: {}, homework: [], hwDone: {},
+    mood: {}, notes: {}, approved: {}, todos: [], tx: [], block: { sites: 'youtube.com\ninstagram.com\ntiktok.com', apps: '' }, reset: {}, homework: [], hwDone: {},
   });
 
   const KEY = 'bloom-planner-v1';
@@ -43,6 +43,7 @@
     S.history[S.day] = [S.sleep, S.water, S.habits.filter(h => h.on).length];
     const skipped = S.day !== iso(back(1));
     S.habits.forEach(h => { if (skipped || !h.on) h.n = 0; h.on = false; });
+    S.todos = (S.todos || []).filter(x => !x.done);
     Object.assign(S, { day: iso(today), water: 0, steps: 0, sleep: 0, time: 'auto', scene: 'auto' });
   }
   const monday = iso(back((today.getDay() + 6) % 7));
@@ -161,7 +162,7 @@
         <div class="row between">${daysLeft(e.d) < 0 && e.d ? '<span class="due">Closed</span>' : badge(daysLeft(e.d)) || '<span></span>'}${e.prize ? `<b class="prize">${esc(e.prize)}</b>` : ''}</div>
         <h2>${esc(e.title)}</h2><p class="muted">${esc(e.date || '')}</p>
         ${e.note || e.warn ? `<details><summary>Details</summary><p>${esc([e.note, e.warn && '⚠ ' + e.warn].filter(Boolean).join('\n\n'))}</p></details>` : ''}
-        ${e.d ? `<div class="approve"><button class="btn ${S.approved[e.id] ? 'yes' : 'dark'}" data-act="approve" data-v="${esc(e.id)}" aria-pressed="${!!S.approved[e.id]}">${S.approved[e.id] ? '✓ In calendar' : 'Approve'}</button>${S.approved[e.id] ? `<a class="gadd" href="${toGoogle(e.title, e.d)}" target="_blank" rel="noopener">Add to Google Calendar ↗</a>` : ''}</div>` : ''}
+        ${e.d ? `<div class="approve"><button class="btn ${S.approved[e.id] ? 'yes' : 'dark'}" data-act="approve" data-v="${esc(e.id)}" aria-pressed="${!!S.approved[e.id]}">${S.approved[e.id] ? '✓ In calendar' : 'Approve'}</button>${daysLeft(e.d) < 0 || S.approved[e.id] ? `<button class="link" data-act="toport" data-v="${esc(e.id)}">Add to portfolio</button>` : ''}${S.approved[e.id] ? `<a class="gadd" href="${toGoogle(e.title, e.d)}" target="_blank" rel="noopener">Add to Google Calendar ↗</a>` : ''}</div>` : ''}
         <div class="pills foot"><a class="btn${e.d ? '' : ' dark'}" href="${esc(post ? post.u : find)}" target="_blank" rel="noopener noreferrer">${post ? 'Open Instagram post' : 'Find on Instagram'}</a>
           ${links.filter(x => x !== post).map(x => `<a class="btn" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${esc(x.l)}</a>`).join('')}</div></article>`;
     };
@@ -200,7 +201,7 @@
               <h3>${esc(x.t)}</h3>
               <footer><span><span class="flame"></span>${x.n} days</span><span class="dots">${Array.from({ length: 7 }, (_, d) => `<i class="${d >= 7 - x.n - (x.on ? 0 : 1) && (d < 6 || x.on) ? 'f' : ''}"></i>`).join('')}</span></footer></article>`).join('') || `<p class="empty">Nothing here. ${filter === 'To do' ? 'Everything is ticked, enjoy the view.' : 'Tick a habit and it shows up here.'}</p>`}</div>
           ${editing ? '<form class="row add" data-form="habit"><input name="t" placeholder="New habit, e.g. Practise piano" required maxlength="40"><button class="btn dark">Add habit</button></form>' : ''}
-        </section>${dayCards()}`;
+        </section>${dayCards()}${new Date().getDay() === 0 ? `<div class="grid today-more">${X.weekCard()}</div>` : ''}`;
       },
     },
 
@@ -220,13 +221,13 @@
           ${S.hwDone[h.id] ? '' : badge(daysLeft(h.d))}${h.mine ? `<button class="x" data-act="delhw" data-v="${esc(h.id)}" aria-label="Delete">×</button>` : ''}</li>`;
         return head('Homework', `<strong class="dotfont">${open.length} to do</strong>`) + `<div class="grid">${noBrain()}
           ${groups.map(([t, list]) => card(t, `${list.length}`, `<ul class="list">${list.map(row).join('')}</ul>`, 'span12')).join('') || '<p class="empty span12">Nothing left to do.</p>'}
-          ${card('Add homework', 'kept in this app only', '<form class="row" data-form="hw"><input name="t" placeholder="What is it?" required maxlength="80"><input name="c" placeholder="Subject" maxlength="30" class="narrow"><input name="d" type="date" class="date-in"><button class="btn dark">Add</button></form>', 'span12')}</div>`;
+          ${card('Add homework', 'kept in this app only', '<form class="row" data-form="hw"><input name="t" placeholder="What is it?" required maxlength="80"><input name="c" placeholder="Subject" maxlength="30" class="narrow"><input name="d" type="date" class="date-in"><button class="btn dark">Add</button></form>', 'span12')}${X.mistakeCard()}</div>`;
       },
     },
 
     Events: {
       html() {
-        return head('Events', `<input type="search" id="find" placeholder="Search events" aria-label="Search events" value="${esc(query)}">`) + `<div class="grid">${noBrain()}</div><div class="grid" id="events">${eventCards()}</div>`;
+        return head('Events', `<input type="search" id="find" placeholder="Search events" aria-label="Search events" value="${esc(query)}">`) + `<div class="grid">${noBrain()}</div><div class="grid" id="events">${eventCards()}</div><div class="grid">${X.portfolioCard()}</div>`;
       },
     },
 
@@ -267,7 +268,7 @@
         return head('Goals', `<strong class="dotfont">${S.goals.filter(g => g.v >= g.of).length}/${S.goals.length} reached</strong>`) + `<div class="grid">
           ${S.goals.map((g, i) => card(esc(g.t), `${g.v} of ${g.of}`, `<div class="climb"><div style="width:${(g.v / g.of) * 100}%"></div></div>
             <div class="row between"><strong class="dotfont big">${Math.round((g.v / g.of) * 100)}%</strong><div class="row"><button class="btn" data-act="goal" data-i="${i}" data-v="-1" aria-label="One step back">−1</button><button class="btn dark" data-act="goal" data-i="${i}" data-v="1">+1 step</button><button class="x" data-act="delgoal" data-i="${i}" aria-label="Delete goal">×</button></div></div>`, 'span6')).join('')}
-          ${card('New goal', 'something to climb', '<form class="row" data-form="goal"><input name="t" placeholder="Goal, e.g. IELTS 7.5 practice tests" required maxlength="50"><input name="of" type="number" min="1" max="1000" placeholder="Steps" required class="narrow"><button class="btn dark">Add</button></form>', 'span6')}</div>`;
+          ${card('New goal', 'something to climb', '<form class="row" data-form="goal"><input name="t" placeholder="Goal, e.g. IELTS 7.5 practice tests" required maxlength="50"><input name="of" type="number" min="1" max="1000" placeholder="Steps" required class="narrow"><button class="btn dark">Add</button></form>', 'span6')}${X.examCards()}</div>`;
       },
     },
 
@@ -287,7 +288,8 @@
               <form class="row" data-form="income"><input name="t" placeholder="Income, e.g. allowance" required maxlength="30"><input name="a" type="number" min="1" placeholder="${esc(S.currency)}" required class="narrow"><button class="btn">Add</button></form>
               <ul class="list">${S.income.map(([t, a], i) => `<li><span>${esc(t)}</span><b class="dotfont">${money(a)}</b><button class="x" data-act="delincome" data-i="${i}" aria-label="Delete">×</button></li>`).join('')}</ul>`, 'span8')}
           ${card('Budget', 'tap a category, then add what you spent', `${S.budget.map(([t, v, max], i) => `<button class="bud ${cat === i ? 'on' : ''}" data-act="cat" data-i="${i}"><span>${t}</span><span class="bar"><i class="${v > max ? 'over' : ''}" style="width:${Math.min(1, v / max) * 100}%"></i></span><span>${money(v)} / ${max}</span></button>`).join('')}
-              <form class="row" data-form="spend"><input name="a" type="number" min="1" placeholder="Spent on ${S.budget[cat][0]}" required><button class="btn dark">Add</button></form>`, 'span8')}
+              <form class="row" data-form="spend"><input name="t" placeholder="What for?" aria-label="What for" maxlength="40"><input name="a" type="number" min="1" placeholder="${esc(S.currency)} ${S.budget[cat][0]}" aria-label="Amount" required class="narrow"><button class="btn dark">Add</button></form>
+              <ul class="list">${S.tx.slice(0, 12).map((x, i) => `<li><span>${esc(x.t)} <small class="muted">${esc(S.budget[x.c]?.[0] || '')} · ${fmt(new Date(x.d + 'T00:00:00'), { day: 'numeric', month: 'short' })}</small></span><b class="dotfont">${money(x.a)}</b><button class="x" data-act="deltx" data-i="${i}" aria-label="Delete">×</button></li>`).join('')}</ul>`, 'span8')}
           ${card('No-spend days', `${S.nospend.filter(k => k.startsWith(mk() + '-')).length} this month`, `<div class="days">${Array.from({ length: n }, (_, i) => `<button class="${S.nospend.includes(`${mk()}-${i + 1}`) ? 'on' : ''}" data-act="nospend" data-v="${mk()}-${i + 1}">${i + 1}</button>`).join('')}</div>`, 'span4')}</div>`;
       },
     },
@@ -305,7 +307,7 @@
       html() {
         const r = S.reset[mk()] || {};
         const q = [['wins', 'What went well?'], ['hard', 'What felt heavy?'], ['drop', 'What will you leave behind?'], ['focus', 'One focus for next month']];
-        return head(`Monthly reset · ${fmt(new Date(year, month), { month: 'long' })}`, monthNav()) + `<div class="grid">${q.map(([k, t]) => card(t, 'saves as you type', `<textarea data-reset="${k}" aria-label="${t}" placeholder="Write here">${esc(r[k] || '')}</textarea>`, 'span6')).join('')}</div>`;
+        return head(`Monthly reset · ${fmt(new Date(year, month), { month: 'long' })}`, monthNav()) + `<div class="grid">${X.weekCard()}${q.map(([k, t]) => card(t, 'saves as you type', `<textarea data-reset="${k}" aria-label="${t}" placeholder="Write here">${esc(r[k] || '')}</textarea>`, 'span6')).join('')}</div>`;
       },
     },
 
@@ -315,7 +317,7 @@
           ${card('About you', '', `<label>Your name<input data-set="name" value="${esc(S.name)}" maxlength="24"></label><label>Word for 2027<input data-set="word" value="${esc(S.word)}" maxlength="20"></label><label>Currency sign<input data-set="currency" value="${esc(S.currency)}" maxlength="3"></label><label>Savings goal<input data-set="goal" type="number" min="1" value="${S.goal}"></label>`, 'span6')}
           ${card('Sky', 'follows your clock on auto', `<div class="pills">${['auto', ...TIMES].map(t => `<button class="btn ${S.time === t ? 'dark' : ''}" data-act="time" data-v="${t}">${t}</button>`).join('')}</div>
             <p class="muted">Scene, a new one each day on auto</p><div class="vibes">${['auto', ...Art.SCENES].map(t => `<button class="${S.scene === t ? 'on' : ''}" data-act="scene" data-v="${t}" aria-pressed="${S.scene === t}">${Art.thumb(t)}<span>${t}</span></button>`).join('')}</div>
-            <h2 class="sub">Your data</h2><p class="muted">Everything stays in this browser.</p>`, 'span6')}</div>`;
+            <h2 class="sub">Your data</h2><p class="muted">Everything stays in this browser.</p>`, 'span6')}${X.backupCard()}</div>`;
       },
     },
   };
@@ -324,8 +326,22 @@
   const MOODS = [['Great', '😄'], ['Good', '🙂'], ['Okay', '😐'], ['Hard', '😣']];
   const moodKey = d => `${d.getFullYear() === 2027 ? '' : d.getFullYear() + '-'}${d.getMonth() + 1}-${d.getDate()}`; // same keys as Year in dots
   const MODES = { focus: ['Focus', 25], rest: ['Break', 5], breathe: ['Breathe', 1] };
-  let mode = 'focus', task = '';
-  const left = () => { const s = S.timer ? Math.max(0, Math.round((S.timer.end - Date.now()) / 1000)) : MODES[mode][1] * 60; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  let mode = 'focus', task = '', blockOpen = false, blocker = false;
+  // The Focus Blocker extension (focus-blocker/) listens for this; a web page cannot block anything by itself.
+  const pushBlock = () => window.postMessage({ source: 'bloom', until: S.timer?.kind === 'focus' ? S.timer.end : 0, sites: S.block.sites, apps: S.block.apps }, '*');
+  addEventListener('message', e => {
+    if (e.source !== window || e.data?.source !== 'bloom-blocker') return;
+    const first = !blocker; blocker = true; pushBlock();
+    if (first && tab === 'Today' && !editing) render();
+  });
+  setTimeout(() => window.postMessage({ source: 'bloom', hello: true }, '*'), 300);
+
+  const blockList = () => `<details class="blocklist" ${blockOpen ? 'open' : ''}><summary>Block while focusing · ${blocker ? 'blocker on' : 'blocker not installed'}</summary>
+      <label>Sites and domains, one per line<textarea data-block="sites" rows="3" placeholder="youtube.com">${esc(S.block.sites)}</textarea></label>
+      <label>Mac apps, one per line<textarea data-block="apps" rows="2" placeholder="Discord">${esc(S.block.apps)}</textarea></label>
+      ${blocker ? '' : '<p class="muted">On the Mac, load the folder focus-blocker into Chrome. On iPhone, use Screen Time.</p>'}</details>`;
+  const minutes = () => (mode === 'focus' ? X.length() : MODES[mode][1]);
+  const left = () => { const s = S.timer ? Math.max(0, Math.round((S.timer.end - Date.now()) / 1000)) : minutes() * 60; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   function dayCards() {
     const day = new Date(), timed = plansOn(day).filter(p => p.s).sort((x, y) => x.s.localeCompare(y.s));
@@ -339,20 +355,24 @@
           ${plansOn(day).filter(p => !p.s).map(p => `<li><button class="link" data-act="calopen" data-k="${p.k}" data-i="${p.i}"><b>all day</b> ${esc(p.t)}</button></li>`).join('')}
           ${due.map(h => `<li class="hw"><button class="check" data-act="hw" data-v="${esc(h.id)}" aria-pressed="false" aria-label="Done: ${esc(h.title)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button><span>${esc(h.title)}</span>${badge(daysLeft(h.d))}</li>`).join('')}
           ${comp ? `<li><span>🏆 ${esc(comp.title)}</span>${badge(daysLeft(comp.d))}</li>` : ''}
-        </ul><button class="btn dark" data-act="calnew" data-v="${ymd(day)}">+ Add</button>`, 'span4')}
+          ${X.dayItems()}
+        </ul><button class="btn dark" data-act="calnew" data-v="${ymd(day)}">+ Add</button>`, 'span6')}
       ${card('Focus', 'timer', `<div class="vseg">${Object.entries(MODES).map(([k, [n]]) => `<button class="${kind === k ? 'on' : ''}" data-act="mode" data-v="${k}" ${running ? 'disabled' : ''}>${n}</button>`).join('')}</div>
           <div class="timer ${kind} ${running ? 'run' : ''}"><i></i><strong id="tleft">${left()}</strong></div>
-          ${kind === 'focus' ? `<select id="task" aria-label="What are you working on?" ${running ? 'disabled' : ''}><option value="">Just focusing</option>${open.map(h => `<option ${(running?.label || task) === h.title ? 'selected' : ''}>${esc(h.title)}</option>`).join('')}</select>` : `<p class="muted">${kind === 'breathe' ? 'In as the circle grows, out as it shrinks.' : 'Stretch, drink some water.'}</p>`}
-          <button class="btn dark" data-act="${running ? 'stop' : 'start'}">${running ? 'Stop' : 'Start'}</button>`, 'span4')}
+          ${kind === 'focus' ? `<select id="task" aria-label="What are you working on?" ${running ? 'disabled' : ''}><option value="">Just focusing</option>${open.map(h => `<option ${(running?.label || task) === h.title ? 'selected' : ''}>${esc(h.title)}</option>`).join('')}</select>${X.focusExtras(running)}` : `<p class="muted">${kind === 'breathe' ? 'In as the circle grows, out as it shrinks.' : 'Stretch, drink some water.'}</p>`}
+          <button class="btn dark" data-act="${running ? 'stop' : 'start'}">${running ? 'Stop' : 'Start'}</button>${kind === 'focus' ? X.subjectBars() + blockList() : ''}`, 'span6')}
+      ${card('To-do', `${S.todos.filter(x => !x.done).length} left`, `<ul class="list">${S.todos.map((x, i) => `<li class="hw ${x.done ? 'done' : ''}"><button class="check" data-act="todo" data-i="${i}" aria-pressed="${x.done}" aria-label="Done: ${esc(x.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button><span>${esc(x.t)}</span><button class="x" data-act="deltodo" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button></li>`).join('') || '<li class="empty">Nothing to do yet.</li>'}</ul>
+          <form class="row" data-form="todo"><input name="t" placeholder="Add a task" aria-label="Add a task" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span6')}
       ${card('How do you feel?', 'fills Year in dots', `<div class="moods">${MOODS.map(([n, e], i) => `<button class="${S.mood[moodKey(day)] === i + 1 ? 'on' : ''}" data-act="feel" data-v="${i + 1}" aria-pressed="${S.mood[moodKey(day)] === i + 1}"><span>${e}</span>${n}</button>`).join('')}</div>
-          <textarea data-note="${iso(day)}" aria-label="On your mind" placeholder="On your mind" rows="3">${esc(S.notes[iso(day)] || '')}</textarea>`, 'span4')}</div>`;
+          <textarea data-note="${iso(day)}" aria-label="On your mind" placeholder="On your mind" rows="3">${esc(S.notes[iso(day)] || '')}</textarea>`, 'span6')}</div>`;
   }
 
   // What else happened that day, shown under the calendar's Day view.
   function dayLog(d) {
     const now = keyOf(d) === keyOf(today), [sleep, water, habits] = now ? [S.sleep, S.water, doneCount()] : S.history[keyOf(d)] || [];
     const m = MOODS[S.mood[moodKey(d)] - 1], note = S.notes[keyOf(d)];
-    const bits = [habits != null && `🌸 ${habits} habits`, water ? `💧 ${water} glasses` : '', sleep ? `🌙 ${hm(sleep)} sleep` : '', m && `${m[1]} ${m[0]}`].filter(Boolean);
+    const spent = S.tx.filter(x => x.d === ymd(d)).reduce((a, x) => a + x.a, 0);
+    const bits = [habits != null && `🌸 ${habits} habits`, water ? `💧 ${water} glasses` : '', sleep ? `🌙 ${hm(sleep)} sleep` : '', m && `${m[1]} ${m[0]}`, spent && `💴 ${money(spent)} spent`].filter(Boolean);
     return bits.length || note ? `<p class="daylog">${bits.map(b => `<span>${b}</span>`).join('')}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}` : '';
   }
 
@@ -360,10 +380,11 @@
     const t = S.timer; S.timer = null;
     if (t.kind === 'focus') {
       S.points += 10;
+      X.logFocus(t);
       const a = new Date(t.start), b = new Date(t.end), s = clockOf(a.getHours() * 60 + a.getMinutes());
-      (S.events[keyOf(a)] ||= []).push({ t: `Focus: ${t.label || 'study'}`.slice(0, 60), s, e: keyOf(a) === keyOf(b) ? clockOf(b.getHours() * 60 + b.getMinutes()) : '23:59', c: 'wisteria' });
+      (S.events[keyOf(a)] ||= []).push({ t: `Focus: ${t.label || t.sub || 'study'}`.slice(0, 60), s, e: keyOf(a) === keyOf(b) ? clockOf(b.getHours() * 60 + b.getMinutes()) : '23:59', c: 'wisteria' });
     }
-    commit();
+    commit(); pushBlock();
     toast(t.kind === 'focus' ? 'Focus done. +10 points, saved to your calendar.' : 'Time is up.');
   }
   setInterval(() => {
@@ -588,15 +609,17 @@
     },
     feel: d => { const k = moodKey(new Date()); S.mood[k] = S.mood[k] === +d.v ? 0 : +d.v; },
     mode: d => { mode = d.v; },
-    start: () => { const start = Date.now(); S.timer = { kind: mode, start, end: start + MODES[mode][1] * 60000, label: mode === 'focus' ? task : '' }; },
-    stop: () => { S.timer = null; },
+    start: () => { const start = Date.now(); S.timer = { kind: mode, start, end: start + minutes() * 60000, label: mode === 'focus' ? task : '', sub: mode === 'focus' ? X.subject() : '' }; pushBlock(); },
+    stop: () => { S.timer = null; pushBlock(); },
+    todo: d => { S.todos[d.i].done = !S.todos[d.i].done; }, deltodo: d => { S.todos.splice(d.i, 1); },
+    deltx: d => { const [x] = S.tx.splice(d.i, 1); if (x.c != null) S.budget[x.c][1] = Math.max(0, S.budget[x.c][1] - x.a); },
     delwork: d => S.workouts.splice(d.i, 1),
     goal: d => { const g = S.goals[d.i]; g.v = Math.max(0, Math.min(g.of, g.v + +d.v)); }, delgoal: d => S.goals.splice(d.i, 1),
     coin: d => { S.saved += +d.v; setTimeout(() => $('.jar')?.classList.add('drop')); },
     takeout: () => { const a = +prompt(`How much to take out? You have ${S.currency}${S.saved.toLocaleString('en-US')}.`); if (a > 0) S.saved = Math.max(0, S.saved - a); },
     delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; },
     nospend: d => { const i = S.nospend.indexOf(d.v); i < 0 ? S.nospend.push(d.v) : S.nospend.splice(i, 1); },
-    home: () => { go('Today'); return false; },
+    home: d => { go(d.go || 'Today'); return false; },
     widen: () => { S.wide = !S.wide; applyRail(); save(); setTimeout(movePill, 380); return false; },
     approve: d => { if (S.approved[d.v]) delete S.approved[d.v]; else S.approved[d.v] = true; },
     hw: d => { if (S.hwDone[d.v]) delete S.hwDone[d.v]; else S.hwDone[d.v] = true; },
@@ -604,6 +627,12 @@
     mood: d => { S.mood[d.v] = ((S.mood[d.v] || 0) + 1) % 5; },
   };
   const commit = () => { save(); render(); };
+  const X = window.Extra({
+    S, esc, card, money, toast, commit, save, I, allHomework,
+    competitions: () => BRAIN.events || [],
+    open: (page, date) => { if (date && page === 'Calendar') { const [y, m, d] = date.split('-').map(Number); cur = new Date(y, m - 1, d); S.calView = 'day'; save(); } go(page); },
+  });
+  Object.assign(Act, X.acts);
 
   document.addEventListener('click', e => {
     if (document.body.classList.contains('peek') && !e.target.closest('[data-act="peek"]')) return document.body.classList.remove('peek');
@@ -632,8 +661,10 @@
       cur = day; form.closest('dialog').close();
     },
     goal: f => S.goals.push({ t: f.t, v: 0, of: Math.max(1, +f.of) }),
-    save: f => { S.saved += +f.a; }, income: f => S.income.push([f.t, +f.a]), spend: f => { S.budget[cat][1] += +f.a; },
+    save: f => { S.saved += +f.a; }, income: f => S.income.push([f.t, +f.a]), spend: f => { S.budget[cat][1] += +f.a; S.tx.unshift({ d: ymd(new Date()), c: cat, a: +f.a, t: f.t || S.budget[cat][0] }); },
+    todo: f => S.todos.push({ t: f.t, done: false }),
   };
+  Object.assign(FORMS, X.forms);
   document.addEventListener('submit', e => {
     e.preventDefault();
     FORMS[e.target.dataset.form](Object.fromEntries(new FormData(e.target)), e.target);
@@ -643,6 +674,7 @@
     const t = e.target;
     if (t.id === 'find') { query = t.value; $('#events').innerHTML = eventCards(); return; }
     if (t.id === 'task') { task = t.value; return; }
+    if (t.dataset.block) { S.block[t.dataset.block] = t.value; save(); pushBlock(); return; }
     if (t.dataset.note) S.notes[t.dataset.note] = t.value;
     else if (t.dataset.reset) (S.reset[mk()] ||= {})[t.dataset.reset] = t.value;
     else if (t.dataset.set) S[t.dataset.set] = t.dataset.set === 'goal' ? Math.max(1, +t.value || 1) : t.value;
@@ -650,6 +682,7 @@
     save();
   });
 
+  document.addEventListener('toggle', e => { if (e.target.classList?.contains('blocklist')) blockOpen = e.target.open; }, true);
   document.addEventListener('change', async e => {
     if (e.target.id !== 'ics' || !e.target.files[0]) return;
     const n = readICS(await e.target.files[0].text());

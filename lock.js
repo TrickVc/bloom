@@ -17,6 +17,7 @@
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64.from(file.iv) }, key, b64.from(file.data));
     Object.assign(window, JSON.parse(new TextDecoder().decode(plain)));
     box.remove();
+    await load('more.js');
     await load('app.js');
   };
   const derive = async pass => {
