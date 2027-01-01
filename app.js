@@ -39,17 +39,23 @@
     Object.assign(S, { fresh: true, points: 0, water: 0, steps: 0, sleep: 0, history: {}, workouts: [], saved: 0, income: [], budget: S.budget.map(b => [b[0], 0, b[2]]), nospend: [], goals: [], day: iso(today) });
     delete S.streak; delete S.week;
   }
-  if (S.day !== iso(today)) { // a new day: keep yesterday in the history, then start clean
-    S.history[S.day] = [S.sleep, S.water, S.habits.filter(h => h.on).length];
-    const skipped = S.day !== iso(back(1));
-    S.habits.forEach(h => { if (skipped || !h.on) h.n = 0; h.on = false; });
-    S.todos = (S.todos || []).filter(x => !x.done);
-    Object.assign(S, { day: iso(today), water: 0, steps: 0, sleep: 0, time: 'auto', scene: 'auto' });
-  }
-  const monday = iso(back((today.getDay() + 6) % 7));
-  if (S.weekOf !== monday) Object.assign(S, { weekOf: monday, workouts: [] });
+  // A new day: keep yesterday in the history, then start clean. Also used on the copy that arrives from another device.
+  const roll = st => {
+    if (st.day !== iso(today)) {
+      (st.history ||= {})[st.day] = [st.sleep, st.water, st.habits.filter(h => h.on).length];
+      const skipped = st.day !== iso(back(1));
+      st.habits.forEach(h => { if (skipped || !h.on) h.n = 0; h.on = false; });
+      st.todos = (st.todos || []).filter(x => !x.done);
+      Object.assign(st, { day: iso(today), water: 0, steps: 0, sleep: 0 });
+    }
+    const monday = iso(back((today.getDay() + 6) % 7));
+    if (st.weekOf !== monday) Object.assign(st, { weekOf: monday, workouts: [] });
+  };
+  if (S.day !== iso(today)) Object.assign(S, { time: 'auto', scene: 'auto' });
+  roll(S);
   if (S.block.sites === 'youtube.com\ninstagram.com\ntiktok.com' && !S.block.apps) S.block = { ...S.block, ...sample().block }; // the longer list, unless you edited it
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('Storage is full. Clear some entries and try again.'); } };
+  let sync; // set up further down
+  const save = () => { sync?.later(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('Storage is full. Clear some entries and try again.'); } };
   save();
   const money = n => esc(S.currency) + Math.round(n).toLocaleString('en-US');
 
@@ -98,6 +104,7 @@
     Finances: I('<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-2-6-2-6 .500s6 2 6 5-5 3-6 1M12 5.500v13"/>'),
     Homework: I('<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a1 1 0 0 0 1 1h14M8 8h7M8 12h5"/>'),
     Events: I('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/>'),
+    Habits: I('<circle cx="12" cy="12" r="9"/><path d="M8 12.500l3 3 5-6"/>'),
     Study: I('<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6"/>'),
     More: I('<path stroke-width="3.4" d="M5 12h.01M12 12h.01M19 12h.01"/>'),
     'Year in dots': I('<path stroke-width="3.200" d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/>'),
@@ -191,7 +198,25 @@
   let filter = 'All', editing = false, month = today.getMonth(), year = today.getFullYear(), picked = today.getDate(), kind = 'Walk', mins = 30, cat = 0;
 
   const mk = () => (year === 2027 ? `${month}` : `${year}-${month}`);
+  // Which days each habit was done. Older ticks are rebuilt once from the streak.
+  const logOf = h => (h.log ||= Array.from({ length: h.n }, (_, i) => ymd(add(today, -i - (h.on ? 0 : 1)))));
+  const streakOf = h => { let n = 0; for (let i = h.log.includes(ymd(today)) ? 0 : 1; h.log.includes(ymd(add(today, -i))); i++) n++; return n; };
+  const markDay = (h, day, on) => { logOf(h); h.log = h.log.filter(x => x !== day); if (on) h.log.push(day); if (day === ymd(today)) h.on = on; h.n = streakOf(h); };
+
   const Views = {
+    Habits: {
+      html() {
+        const week = [6, 5, 4, 3, 2, 1, 0].map(i => add(today, -i)), month = Array.from({ length: 28 }, (_, i) => ymd(add(today, i - 27)));
+        const rate = h => Math.round((month.filter(d => logOf(h).includes(d)).length / 28) * 100);
+        return head('Habits', `<strong class="dotfont">${doneCount()}/${S.habits.length} today</strong>`) + `<div class="grid">
+          ${card('This week', 'tap a day to tick it', `<div class="hgrid"><span></span>${week.map(d => `<small class="${ymd(d) === ymd(today) ? 'now' : ''}">${fmt(d, { weekday: 'narrow' })}<b>${d.getDate()}</b></small>`).join('')}<small>🔥</small><small>4 wk</small>
+            ${S.habits.map((h, i) => { logOf(h); return `<span class="hname">${h.e} ${esc(h.t)}${editing ? `<button class="x" data-act="delhabit" data-i="${i}" aria-label="Delete ${esc(h.t)}">×</button>` : ''}</span>
+              ${week.map(d => `<button class="hday ${h.log.includes(ymd(d)) ? 'on' : ''}" data-act="hday" data-i="${i}" data-v="${ymd(d)}" aria-pressed="${h.log.includes(ymd(d))}" aria-label="${esc(h.t)}, ${fmt(d, { weekday: 'long' })}"></button>`).join('')}
+              <b>${h.n}</b><small>${rate(h)}%</small>`; }).join('')}</div>
+            ${editing ? '<form class="row add" data-form="habit"><input name="t" placeholder="New habit" aria-label="New habit" required maxlength="40"><button class="btn dark">Add</button></form>' : ''}
+            <button class="link" data-act="edit">${editing ? 'Done' : 'Edit habits'}</button>`, 'span12')}</div>`;
+      },
+    },
     Study: { html: () => X.studyView() },
     Today: {
       html() {
@@ -209,6 +234,9 @@
             <button class="glass go-study" data-act="home" data-go="Study">${I('<path d="M8 5l11 7-11 7z"/>')}<span><b>${S.study ? `Studying ${esc(S.study.sub)}` : 'Start studying'}</b><small>${X.studied()} today · ${streak()} day streak</small></span></button>
           </div>
         <div class="grid">
+          ${card('Habits', `${done} of ${S.habits.length}`, `<div class="hchips">${S.habits.map((x, i) => `<span><button class="hchip ${x.on ? 'on' : ''}" data-act="habit" data-i="${i}" aria-pressed="${x.on}">${x.e} ${esc(x.t)}</button>${editing ? `<button class="x" data-act="delhabit" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button>` : ''}</span>`).join('')}</div>
+            ${editing ? '<form class="row add" data-form="habit"><input name="t" placeholder="New habit" aria-label="New habit" required maxlength="40"><button class="btn dark">Add</button></form>' : ''}
+            <button class="link" data-act="home" data-go="Habits">History and edit</button>`, 'span12')}
           ${card('Due next', `${open.length} homework`, `<ul class="list">${due.slice(0, 4).map(x => `<li class="hw"><button class="check" data-act="hw" data-v="${esc(x.id)}" aria-pressed="false" aria-label="Done: ${esc(x.title)}">${tick}</button><span>${esc(x.title)}</span>${badge(daysLeft(x.d))}</li>`).join('') || '<li class="empty">Nothing due.</li>'}
               ${X.dayItems()}</ul>
             ${due.length > 4 ? `<button class="link" data-act="home" data-go="Study">${due.length - 4} more</button>` : ''}`, 'span7')}
@@ -217,9 +245,6 @@
             <button class="btn" data-act="calnew" data-v="${ymd(day)}">+ Event</button>`, 'span5')}
           ${card('To-do', `${S.todos.filter(x => !x.done).length} left`, `<ul class="list">${S.todos.map((x, i) => `<li class="hw ${x.done ? 'done' : ''}"><button class="check" data-act="todo" data-i="${i}" aria-pressed="${x.done}" aria-label="Done: ${esc(x.t)}">${tick}</button><span>${esc(x.t)}</span><button class="x" data-act="deltodo" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button></li>`).join('')}</ul>
             <form class="row" data-form="todo"><input name="t" placeholder="Add a task" aria-label="Add a task" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span4')}
-          ${card('Habits', `${done} of ${S.habits.length}`, `<div class="hchips">${S.habits.map((x, i) => `<span><button class="hchip ${x.on ? 'on' : ''}" data-act="habit" data-i="${i}" aria-pressed="${x.on}">${x.e} ${esc(x.t)}</button>${editing ? `<button class="x" data-act="delhabit" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button>` : ''}</span>`).join('')}</div>
-            ${editing ? '<form class="row add" data-form="habit"><input name="t" placeholder="New habit" aria-label="New habit" required maxlength="40"><button class="btn dark">Add</button></form>' : ''}
-            <button class="link" data-act="edit">${editing ? 'Done' : 'Edit habits'}</button>`, 'span4')}
           ${card('Money', 'today', `<strong class="money">${money(S.tx.filter(x => x.d === ymd(day)).reduce((n, x) => n + x.a, 0))}</strong><p class="muted">${money(S.budget.reduce((n, b) => n + b[1], 0))} spent this month</p>
             <form class="row" data-form="capture"><input type="hidden" name="kind" value="spend"><input name="t" placeholder="ข้าว 60" aria-label="What and how much" required maxlength="60"><button class="btn dark">Add</button></form>
             <button class="link" data-act="home" data-go="Finances">Open money</button>`, 'span4')}
@@ -267,10 +292,10 @@
 
     Goals: {
       html() {
-        return head('Goals', `<strong class="dotfont">${S.goals.filter(g => g.v >= g.of).length}/${S.goals.length} reached</strong>`) + `<div class="grid">
+        return head('Goals') + `<div class="grid">${X.mapCard()}
           ${S.goals.map((g, i) => card(esc(g.t), `${g.v} of ${g.of}`, `<div class="climb"><div style="width:${(g.v / g.of) * 100}%"></div></div>
             <div class="row between"><strong class="dotfont big">${Math.round((g.v / g.of) * 100)}%</strong><div class="row"><button class="btn" data-act="goal" data-i="${i}" data-v="-1" aria-label="One step back">−1</button><button class="btn dark" data-act="goal" data-i="${i}" data-v="1">+1 step</button><button class="x" data-act="delgoal" data-i="${i}" aria-label="Delete goal">×</button></div></div>`, 'span6')).join('')}
-          ${card('New goal', 'something to climb', '<form class="row" data-form="goal"><input name="t" placeholder="Goal, e.g. IELTS 7.5 practice tests" required maxlength="50"><input name="of" type="number" min="1" max="1000" placeholder="Steps" required class="narrow"><button class="btn dark">Add</button></form>', 'span6')}${X.examCards()}</div>`;
+          ${X.examCards()}</div>`;
       },
     },
 
@@ -319,7 +344,7 @@
           ${card('About you', '', `<label>Your name<input data-set="name" value="${esc(S.name)}" maxlength="24"></label><label>Word for 2027<input data-set="word" value="${esc(S.word)}" maxlength="20"></label><label>Currency sign<input data-set="currency" value="${esc(S.currency)}" maxlength="3"></label><label>Savings goal<input data-set="goal" type="number" min="1" value="${S.goal}"></label>`, 'span6')}
           ${card('Sky', 'follows your clock on auto', `<div class="pills">${['auto', ...TIMES].map(t => `<button class="btn ${S.time === t ? 'dark' : ''}" data-act="time" data-v="${t}">${t}</button>`).join('')}</div>
             <p class="muted">Scene, a new one each day on auto</p><div class="vibes">${['auto', ...Art.SCENES].map(t => `<button class="${S.scene === t ? 'on' : ''}" data-act="scene" data-v="${t}" aria-pressed="${S.scene === t}">${Art.thumb(t)}<span>${t}</span></button>`).join('')}</div>
-            <h2 class="sub">Your data</h2><p class="muted">Everything stays in this browser.</p>`, 'span6')}${X.backupCard()}</div>`;
+            <h2 class="sub">Your data</h2><p class="muted">Kept on this device, and synced if you turn it on below.</p>`, 'span6')}${sync?.settingsCard() || ''}${X.backupCard()}</div>`;
       },
     },
   };
@@ -499,7 +524,7 @@
   const monthNav = () => '<div class="row"><button class="round glass" data-act="month" data-v="-1" aria-label="Previous month">‹</button><button class="round glass" data-act="month" data-v="1" aria-label="Next month">›</button></div>';
 
   /* ---------- rendering ---------- */
-  const names = ['Today', 'Study', 'Calendar', 'Finances', 'Events', 'Goals', 'Settings']; // Health, Year in dots and Monthly reset are left out of the menu
+  const names = ['Today', 'Study', 'Habits', 'Calendar', 'Finances', 'Events', 'Goals', 'Settings']; // Health, Year in dots and Monthly reset are left out of the menu
   let tab = names.find(n => slug(n) === location.hash.slice(1).replace('homework', 'study')) || 'Today';
   function slug(n) { return n.toLowerCase().replace(/ /g, '-'); }
 
@@ -522,7 +547,7 @@
     movePill();
     render(true);
   }
-  const MAIN = ['Today', 'Study', 'Calendar', 'Finances'];
+  const MAIN = ['Today', 'Study', 'Habits', 'Calendar', 'Finances'];
   const applyRail = () => { document.body.classList.toggle('wide', !!S.wide); $('.widen').setAttribute('aria-expanded', !!S.wide); };
   applyRail();
   $('#tabs').innerHTML = names.map(n => `<button data-v="${n}" data-tip="${n}" aria-label="${n}" class="${MAIN.includes(n) ? 'main' : 'extra'}">${ICON[n]}<span>${n}</span></button>`).join('')
@@ -548,7 +573,7 @@
     habit(d, el) {
       if (editing) return;
       const h = S.habits[d.i], r = el.getBoundingClientRect();
-      h.on = !h.on; h.n = Math.max(0, h.n + (h.on ? 1 : -1)); S.points = Math.max(0, S.points + (h.on ? 10 : -10));
+      markDay(h, ymd(today), !h.on); S.points = Math.max(0, S.points + (h.on ? 10 : -10));
       if (h.on) {
         burst(r.right - 30, r.top + 30);
         const xp = Object.assign(document.createElement('i'), { className: 'xp', textContent: '+10 XP' });
@@ -558,6 +583,7 @@
       setTimeout(() => $(`.hit[data-i="${d.i}"]`)?.parentElement.classList.add('pop'));
     },
     delhabit: d => S.habits.splice(d.i, 1),
+    hday: d => { const h = S.habits[d.i], on = !logOf(h).includes(d.v); markDay(h, d.v, on); if (d.v === ymd(today)) S.points = Math.max(0, S.points + (on ? 10 : -10)); },
     filter: d => { filter = d.v; }, edit: () => { editing = !editing; }, time: d => { S.time = d.v; }, scene: d => { S.scene = d.v; },
     peek: () => { document.body.classList.add('peek'); return false; },
     month: d => { const m = new Date(year, month + +d.v, 1); month = m.getMonth(); year = m.getFullYear(); picked = 1; },
@@ -601,6 +627,13 @@
     open: (page, date) => { if (date && page === 'Calendar') { const [y, m, d] = date.split('-').map(Number); cur = new Date(y, m - 1, d); S.calView = 'day'; save(); } go(page); },
   });
   Object.assign(Act, X.acts);
+  sync = window.BloomSync({
+    S, esc, card, toast, roll,
+    // what a brand new device starts with, so its untouched defaults never overwrite your data
+    pristine: () => { const s = sample(); s.habits.forEach(h => { h.n = 0; h.on = false; }); return { ...s, points: 0, water: 0, steps: 0, sleep: 0, history: {}, workouts: [], saved: 0, income: [], budget: s.budget.map(b => [b[0], 0, b[2]]), nospend: [], goals: [], events: {}, subjects: [], focusLog: [], mistakes: [], exams: [], portfolio: [], map: [], weekly: {} }; },
+    changed: () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* full */ } const a = document.activeElement; if (!/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName) && !document.querySelector('dialog[open]')) render(); },
+  });
+  Object.assign(Act, sync.acts);
 
   document.addEventListener('click', e => {
     if (document.body.classList.contains('peek') && !e.target.closest('[data-act="peek"]')) return document.body.classList.remove('peek');
@@ -632,7 +665,7 @@
     save: f => { S.saved += +f.a; }, income: f => S.income.push([f.t, +f.a]), spend: f => { S.budget[cat][1] += +f.a; S.tx.unshift({ d: ymd(new Date()), c: cat, a: +f.a, t: f.t || S.budget[cat][0] }); },
     todo: f => S.todos.push({ t: f.t, done: false }),
   };
-  Object.assign(FORMS, X.forms);
+  Object.assign(FORMS, X.forms, sync.forms);
   document.addEventListener('submit', e => {
     e.preventDefault();
     FORMS[e.target.dataset.form](Object.fromEntries(new FormData(e.target)), e.target);

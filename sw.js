@@ -1,5 +1,5 @@
 // Keeps the app opening without internet: everything is saved on first visit, then network first with the saved copy as fallback.
-const FILES = ['./', 'index.html', 'style.css', 'scene.js', 'more.js', 'app.js', 'lock.js', 'manifest.webmanifest', 'data.enc', 'data.js', 'gcal.js', 'assets/icons/icon-180.png', 'assets/icons/icon-192.png'];
+const FILES = ['./', 'index.html', 'style.css', 'scene.js', 'more.js', 'sync.js', 'app.js', 'lock.js', 'manifest.webmanifest', 'data.enc', 'data.js', 'gcal.js', 'assets/icons/icon-180.png', 'assets/icons/icon-192.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open('bloom').then(c => Promise.allSettled(FILES.map(f => c.add(f))))); // files this copy does not have are skipped

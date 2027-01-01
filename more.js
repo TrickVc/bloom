@@ -51,7 +51,7 @@
     const short = d => at(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
     const until = d => { const n = left(d); return n < 0 ? 'passed' : n === 0 ? 'today' : n === 1 ? 'tomorrow' : `${n} days`; };
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    ['focusLog', 'mistakes', 'exams', 'portfolio'].forEach(k => { S[k] ||= []; });
+    ['focusLog', 'mistakes', 'exams', 'portfolio', 'map'].forEach(k => { S[k] ||= []; });
     S.weekly ||= {};
     const subjects = () => [...new Set([...S.focusLog.map(x => x.sub), ...S.mistakes.map(x => x.sub), 'Math', 'English', 'Physics', 'Chemistry', 'Biology'])].filter(Boolean);
     const datalist = () => `<datalist id="subjects">${subjects().map(s => `<option value="${esc(s)}">`).join('')}</datalist>`;
@@ -165,6 +165,27 @@
       ${card('New exam or deadline', 'also goes on your calendar', '<form class="row" data-form="exam"><input name="t" placeholder="e.g. AP Calculus BC" aria-label="Name" required maxlength="50"><input name="d" type="date" class="date-in" required aria-label="Date"><input name="target" type="number" step="any" min="0" placeholder="Target score" aria-label="Target score" class="narrow"><button class="btn dark">Add</button></form>', 'span6')}`;
     };
 
+    /* ---------- goal map: a big goal, the goals under it, and so on ---------- */
+    let adding = '', renaming = '';
+    const INK = ['#e4587e', '#7a63d8', '#2fa39a', '#c98a2b', '#4a78d8'];
+    const kids = id => S.map.filter(g => g.p === id);
+    const roots = () => S.map.filter(g => !g.p || !S.map.some(o => o.id === g.p));
+    const leaves = g => { const k = kids(g.id); return k.length ? k.flatMap(leaves) : [g]; };
+    const focusNext = () => setTimeout(() => document.querySelector('.mind input')?.focus());
+    const addForm = (p, hint) => `<form class="node-form" data-form="node" data-p="${esc(p)}"><input name="t" placeholder="${esc(hint)}" aria-label="${esc(hint)}" required maxlength="70"><button class="btn dark">Add</button></form>`;
+    const branch = (g, depth) => {
+      const k = kids(g.id), all = leaves(g), pct = Math.round((all.filter(l => l.done).length / all.length) * 100);
+      const title = renaming === g.id ? `<form data-form="rename" data-id="${esc(g.id)}"><input name="t" aria-label="Goal name" required maxlength="70" value="${esc(g.t)}"></form>`
+        : `<button class="node-t" data-act="rename" data-v="${esc(g.id)}" title="Rename">${esc(g.t)}</button>`;
+      return `<li><div class="node d${Math.min(depth, 2)} ${pct === 100 ? 'done' : ''}">
+          ${k.length ? `<span class="pct">${pct}%</span>` : `<button class="check" data-act="nodedone" data-v="${esc(g.id)}" aria-pressed="${!!g.done}" aria-label="Done: ${esc(g.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button>`}
+          ${title}<button class="x" data-act="nodeadd" data-v="${esc(g.id)}" aria-label="Add a goal under ${esc(g.t)}">+</button><button class="x" data-act="nodedel" data-v="${esc(g.id)}" aria-label="Delete ${esc(g.t)}">×</button></div>
+        ${k.length || adding === g.id ? `<ul class="kids">${k.map(c => branch(c, depth + 1)).join('')}${adding === g.id ? `<li>${addForm(g.id, depth ? 'A smaller step' : 'e.g. IELTS 7.5')}</li>` : ''}</ul>` : ''}</li>`;
+    };
+    const mapCard = () => card('Goal map', S.map.length ? 'press + to branch off' : 'start with the big one', `
+      ${roots().map((g, i) => `<div class="mind" style="--ink2:${INK[i % INK.length]}"><ul>${branch(g, 0)}</ul></div>`).join('')}
+      <div class="mind">${addForm('', 'A big goal, e.g. ติดคณะแพทย์ รามาฯ')}</div>`, 'span12');
+
     /* ---------- portfolio evidence ---------- */
     let prefill = '';
     const portfolioCard = () => card('Portfolio log', S.portfolio.length ? `${S.portfolio.length} saved` : 'write it down while you still remember', `
@@ -233,6 +254,7 @@
       ...ctx.competitions().map(e => ['Event', e.title, e.d, 'Events']),
       ...S.mistakes.map(m => ['Mistake', `${m.sub} ${m.q} ${m.fix}`, '', 'Study']),
       ...S.exams.map(e => ['Exam', e.t, e.d, 'Goals']),
+      ...S.map.map(g => ['Goal', g.t, '', 'Goals']),
       ...S.portfolio.map(p => ['Portfolio', `${p.t} ${p.role} ${p.result}`, p.d, 'Events']),
       ...S.tx.map(t => ['Spending', `${t.t} ${t.a}`, t.d, 'Finances']),
       ...Object.entries(S.notes).filter(([, v]) => v).map(([, v]) => ['Note', v, '', 'Today']),
@@ -323,6 +345,15 @@
         for (const k of Object.keys(S.events)) { S.events[k] = S.events[k].filter(p => p.x !== d.v); if (!S.events[k].length) delete S.events[k]; }
       },
       delport: d => drop('portfolio', d.v),
+      nodeadd: d => { adding = adding === d.v ? '' : d.v; renaming = ''; focusNext(); },
+      rename: d => { renaming = d.v; adding = ''; focusNext(); },
+      nodedone: d => { const g = S.map.find(x => x.id === d.v); g.done = !g.done; if (g.done) S.points += 10; },
+      nodedel: d => {
+        const gone = new Set([d.v]);
+        for (let n = 0; n !== gone.size;) { n = gone.size; S.map.forEach(g => { if (gone.has(g.p)) gone.add(g.id); }); }
+        if (gone.size > 1 && !confirm(`Delete this goal and the ${gone.size - 1} under it?`)) return false;
+        S.map = S.map.filter(g => !gone.has(g.id));
+      },
       toport: d => { prefill = ctx.competitions().find(e => e.id === d.v)?.title || ''; ctx.open('Events'); setTimeout(() => document.querySelector('[data-form="port"] input[name="role"]')?.focus()); return false; },
       copyport: () => {
         const text = S.portfolio.map(p => [p.t, p.role && `Role: ${p.role}`, p.result && `Result: ${p.result}`, `Date: ${p.d}`, p.link].filter(Boolean).join('\n')).join('\n\n');
@@ -338,6 +369,8 @@
     };
     const forms = {
       capture: save,
+      node: (f, form) => { if (!f.t.trim()) return; S.map.push({ id: uid(), p: form.dataset.p, t: f.t.trim(), done: false }); if (form.dataset.p) focusNext(); },
+      rename: (f, form) => { const g = S.map.find(x => x.id === form.dataset.id); if (g && f.t.trim()) g.t = f.t.trim(); renaming = ''; },
       subject: f => { const n = f.n.trim(); if (n && !S.subjects.some(x => x.n === n)) S.subjects.push({ n, c: SPARE[S.subjects.length % SPARE.length] }); },
       miss: f => S.mistakes.unshift({ id: uid(), sub: f.sub.trim(), q: f.q, fix: f.fix, step: 0, next: ymd(add(now0, GAPS[0])) }),
       exam: f => {
@@ -351,7 +384,7 @@
     };
 
     return {
-      acts, forms, studyView, mistakeCard, examCards, portfolioCard, weekCard, backupCard,
+      acts, forms, studyView, mapCard, mistakeCard, examCards, portfolioCard, weekCard, backupCard,
       studied: () => clock(secs(ymd(new Date()))),
       dayItems: () => {
         const e = upcoming()[0], due = dueMistakes().length, t = e && nextTopic(e);

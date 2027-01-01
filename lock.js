@@ -18,6 +18,7 @@
     Object.assign(window, JSON.parse(new TextDecoder().decode(plain)));
     box.remove();
     await load('more.js');
+    await load('sync.js');
     await load('app.js');
   };
   const derive = async pass => {
