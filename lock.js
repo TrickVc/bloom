@@ -6,7 +6,7 @@
   await load('scene.js');
   const box = document.createElement('div');
   box.className = 'lock';
-  const show = html => { box.innerHTML = `<div class="glass lock-card"><p lang="ja" class="jp">ようこそ</p><h1>2027 Bloom</h1>${html}</div>`; if (!box.isConnected) document.body.append(box); };
+  const show = html => { box.innerHTML = `<div class="glass lock-card"><p lang="ja" class="jp">ようこそ</p><h1>LifeOS</h1>${html}</div>`; if (!box.isConnected) document.body.append(box); };
   document.getElementById('scene').innerHTML = Art.mountain(Math.floor(Date.now() / 864e5), 'blossom');
 
   let file;

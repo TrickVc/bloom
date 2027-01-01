@@ -1,6 +1,6 @@
 {
-  "name": "2027 Bloom",
-  "short_name": "Bloom",
+  "name": "LifeOS",
+  "short_name": "LifeOS",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

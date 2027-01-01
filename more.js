@@ -385,7 +385,7 @@
     const acts = {
       capture: () => { capture(); return false; },
       study: d => { endStudy(); delete S.timer; S.study = { sub: d.v, start: Date.now() }; if (S.block.study !== false) ctx.block(true); awake(); },
-      studystop: () => { endStudy(); ctx.block(false); awake(); document.title = '2027 Bloom'; },
+      studystop: () => { endStudy(); ctx.block(false); awake(); document.title = 'LifeOS'; },
       showhist: () => { showHistory = !showHistory; },
       showmiss: () => { showMiss = !showMiss; },
       editsubs: () => { editSubs = !editSubs; },
