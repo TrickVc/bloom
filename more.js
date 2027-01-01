@@ -88,23 +88,24 @@
       const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       if (s >= 300) (S.events[iso(a)] ||= []).push({ t: `Study: ${name}`, s: hm(a), e: iso(a) === iso(b) ? hm(b) : '23:59', c: 'wisteria' });
     }
+    let showMiss = false;
     const studyView = () => {
       const day = ymd(new Date()), exam = upcoming()[0], on = S.study?.sub;
-      const todos = name => S.todos.map((t, i) => [t, i]).filter(([t]) => t.sub === name);
-      const days = Array.from({ length: 7 }, (_, i) => add(monday(), i)).map(d => [d, secs(ymd(d))]), top = Math.max(3600, ...days.map(d => d[1]));
-      return `<div class="study-top">${exam ? `<span class="glass dday">D-${left(exam.d)} · ${esc(exam.t)}</span>` : '<span></span>'}
-          <strong id="stotal">${clock(secs(day))}</strong><p class="muted">${on ? `studying ${esc(on)}` : 'studied today · press play on a subject'}</p></div>
+      const week = Array.from({ length: 7 }, (_, i) => secs(ymd(add(monday(), i)))).reduce((a, s) => a + s, 0);
+      const due = dueMistakes().length;
+      return `<div class="study-top">${exam ? `<span class="glass dday">D-${left(exam.d)} · ${esc(exam.t)}</span>` : ''}
+          <strong id="stotal">${clock(secs(day))}</strong><p class="muted">${on ? `Studying ${esc(on)}${S.block.study === false ? '' : ' · distractions blocked'}` : 'Studied today'}${week >= 60 ? ` · ${dur(week / 60)} this week` : ''}</p></div>
         <div class="grid">
-        ${card('Timer', on ? 'distractions blocked' : 'count up', `<ul class="list">${S.subjects.map((x, i) => `<li class="subj ${on === x.n ? 'on' : ''}">
+        ${card('Subjects', 'press play', `<ul class="list">${S.subjects.map((x, i) => `<li class="subj ${on === x.n ? 'on' : ''}">
               <button class="play" style="--c:${esc(x.c)}" data-act="${on === x.n ? 'studystop' : 'study'}" data-v="${esc(x.n)}" aria-label="${on === x.n ? 'Stop' : 'Start'} ${esc(x.n)}">${on === x.n ? I('<path d="M9 6v12M15 6v12"/>') : I('<path d="M8 5l11 7-11 7z"/>')}</button>
               <span>${esc(x.n)}</span><b data-sub="${esc(x.n)}">${clock(secs(day, x.n))}</b>
               ${editSubs ? `<button class="x" data-act="delsub" data-i="${i}" aria-label="Delete ${esc(x.n)}">×</button>` : ''}</li>`).join('')}</ul>
-          <button class="link" data-act="editsubs">${editSubs ? 'Done editing' : 'Edit subjects'}</button>
-          ${editSubs ? '<form class="row" data-form="subject"><input name="n" placeholder="New subject" aria-label="New subject" required maxlength="24"><button class="btn dark">Add</button></form>' : ''}
-          <label class="check-row"><input type="checkbox" data-studyblock ${S.block.study === false ? '' : 'checked'}> Block distractions while studying</label>`, 'span8')}
-        ${card('Today\'s plan', 'by subject', `${S.subjects.filter(x => todos(x.n).length).map(x => `<p class="plan-sub" style="--c:${esc(x.c)}">${esc(x.n)}</p><ul class="list">${todos(x.n).map(([t, i]) => `<li class="hw ${t.done ? 'done' : ''}"><button class="check" data-act="todo" data-i="${i}" aria-pressed="${t.done}" aria-label="Done: ${esc(t.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button><span>${esc(t.t)}</span><button class="x" data-act="deltodo" data-i="${i}" aria-label="Delete ${esc(t.t)}">×</button></li>`).join('')}</ul>`).join('')}
-          <form class="row" data-form="stodo"><select name="sub" aria-label="Subject">${S.subjects.map(x => `<option>${esc(x.n)}</option>`).join('')}</select><input name="t" placeholder="What to do" aria-label="What to do" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span4')}
-        ${card('This week', dur(days.reduce((a, d) => a + d[1], 0) / 60), `<div class="week-bars">${days.map(([d, s]) => `<div class="${ymd(d) === day ? 'now' : ''}"><small>${s ? dur(s / 60) : ''}</small><i><b style="height:${(s / top) * 100}%"></b></i><span>${d.toLocaleDateString('en-GB', { weekday: 'short' })}</span></div>`).join('')}</div>${subjectBars()}`, 'span12')}</div>`;
+          ${editSubs ? `<form class="row" data-form="subject"><input name="n" placeholder="New subject" aria-label="New subject" required maxlength="24"><button class="btn dark">Add</button></form>
+            <label class="check-row"><input type="checkbox" data-studyblock ${S.block.study === false ? '' : 'checked'}> Block distractions while studying</label>` : ''}
+          <button class="link" data-act="editsubs">${editSubs ? 'Done' : 'Edit'}</button>`, 'span5')}
+        ${ctx.homework()}</div>
+        <button class="link miss-toggle" data-act="showmiss">${showMiss ? 'Hide mistake log' : `Mistake log${due ? ` · ${due} to review` : ''}`}</button>
+        ${showMiss ? `<div class="grid">${mistakeCard()}</div>` : ''}`;
     };
     setInterval(() => {
       const el = document.querySelector('#stotal');
@@ -214,12 +215,12 @@
     const KINDS = { todo: 'To-do', hw: 'Homework', event: 'Event', spend: 'Spending' };
     const say = p => `${KINDS[p.kind]}: ${p.title}${p.kind === 'spend' ? ` · ${money(p.amount)}` : p.date ? ` · ${short(p.date)}` : ''}${p.kind === 'event' && p.time ? ` ${p.time}` : ''}`;
     const index = () => [
-      ...ctx.allHomework().map(h => ['Homework', `${h.title} ${h.cls || ''}`, h.d, 'Homework']),
+      ...ctx.allHomework().map(h => ['Homework', `${h.title} ${h.cls || ''}`, h.d, 'Study']),
       ...S.todos.map(t => ['To-do', t.t, '', 'Today']),
       ...Object.entries(S.events).flatMap(([k, list]) => { const [y, m, d] = k.split('-'); return list.map(p => ['Calendar', p.t || p, `${y}-${pad(m)}-${pad(d)}`, 'Calendar']); }),
       ...(window.GCAL || []).map(g => ['Google', g.t, g.d, 'Calendar']),
       ...ctx.competitions().map(e => ['Event', e.title, e.d, 'Events']),
-      ...S.mistakes.map(m => ['Mistake', `${m.sub} ${m.q} ${m.fix}`, '', 'Homework']),
+      ...S.mistakes.map(m => ['Mistake', `${m.sub} ${m.q} ${m.fix}`, '', 'Study']),
       ...S.exams.map(e => ['Exam', e.t, e.d, 'Goals']),
       ...S.portfolio.map(p => ['Portfolio', `${p.t} ${p.role} ${p.result}`, p.d, 'Events']),
       ...S.tx.map(t => ['Spending', `${t.t} ${t.a}`, t.d, 'Finances']),
@@ -298,6 +299,7 @@
       len: d => { len = +d.v; },
       study: d => { endStudy(); S.timer = null; S.study = { sub: d.v, start: Date.now() }; if (S.block.study !== false) ctx.block(true); },
       studystop: () => { endStudy(); ctx.block(false); },
+      showmiss: () => { showMiss = !showMiss; },
       editsubs: () => { editSubs = !editSubs; },
       delsub: d => { if (S.study?.sub === S.subjects[d.i].n) { endStudy(); ctx.block(false); } S.subjects.splice(d.i, 1); },
       gotit: d => { const m = mistake(d.v); m.step++; m.next = ymd(add(now0, GAPS[m.step] || 0)); S.points += 5; },
@@ -326,7 +328,6 @@
     const forms = {
       capture: save,
       subject: f => { const n = f.n.trim(); if (n && !S.subjects.some(x => x.n === n)) S.subjects.push({ n, c: SPARE[S.subjects.length % SPARE.length] }); },
-      stodo: f => S.todos.push({ t: f.t, sub: f.sub, done: false }),
       miss: f => S.mistakes.unshift({ id: uid(), sub: f.sub.trim(), q: f.q, fix: f.fix, step: 0, next: ymd(add(now0, GAPS[0])) }),
       exam: f => {
         const id = uid();
@@ -345,7 +346,7 @@
       dayItems: () => {
         const e = upcoming()[0], due = dueMistakes().length, t = e && nextTopic(e);
         return `${e ? `<li><button class="link" data-act="home" data-go="Goals">🎯 ${esc(e.t)}${t ? ` · next: ${esc(t.n)}` : ''}</button><span class="due ${left(e.d) <= 7 ? 'soon' : ''}">${until(e.d)}</span></li>` : ''}
-          ${due ? `<li><button class="link" data-act="home" data-go="Homework">✏️ ${due} mistake${due > 1 ? 's' : ''} to review</button></li>` : ''}`;
+          ${due ? `<li><button class="link" data-act="home" data-go="Study">✏️ ${due} mistake${due > 1 ? 's' : ''} to review</button></li>` : ''}`;
       },
     };
   };

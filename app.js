@@ -172,6 +172,21 @@
       + (closed.length ? `<h2 class="span12 closed-title">Closed</h2>${closed.map(draw).join('')}` : '');
   };
 
+  // Homework, shown inside the Study tab: what is open first, the rest folded away.
+  let moreHw = false;
+  const homeworkCard = () => {
+    const all = allHomework(), open = all.filter(h => !S.hwDone[h.id] && h.group !== 'check');
+    const rest = [...all.filter(h => !S.hwDone[h.id] && h.group === 'check'), ...all.filter(h => S.hwDone[h.id])];
+    const row = h => `<li class="hw ${S.hwDone[h.id] ? 'done' : ''}">
+      <button class="check" data-act="hw" data-v="${esc(h.id)}" aria-pressed="${!!S.hwDone[h.id]}" aria-label="Done: ${esc(h.title)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button>
+      <div><h3>${esc(h.title)}</h3><p class="muted">${esc([h.cls, h.due].filter(Boolean).join(' · '))}</p>
+      ${h.note || h.warn ? `<details><summary>Details</summary><p>${esc([h.note, h.warn && '⚠ ' + h.warn].filter(Boolean).join('\n\n'))}</p></details>` : ''}</div>
+      ${S.hwDone[h.id] ? '' : badge(daysLeft(h.d))}${h.mine ? `<button class="x" data-act="delhw" data-v="${esc(h.id)}" aria-label="Delete">×</button>` : ''}</li>`;
+    return card('Homework', `${open.length} to do`, `<form class="row hw-add" data-form="hw"><input name="t" placeholder="Add homework" aria-label="Homework" required maxlength="80"><input name="d" type="date" class="date-in" aria-label="Due date"><button class="btn dark">Add</button></form>
+      ${noBrain()}<ul class="list">${open.map(row).join('') || '<li class="empty">Nothing left to do.</li>'}</ul>
+      ${rest.length ? `<button class="link" data-act="morehw">${moreHw ? 'Hide' : `Done and to check (${rest.length})`}</button>${moreHw ? `<ul class="list">${rest.map(row).join('')}</ul>` : ''}` : ''}`, 'span7');
+  };
+
   /* ---------- views ---------- */
   let filter = 'All', editing = false, month = today.getMonth(), year = today.getFullYear(), picked = today.getDate(), kind = 'Walk', mins = 30, cat = 0;
 
@@ -205,26 +220,6 @@
               <footer><span><span class="flame"></span>${x.n} days</span><span class="dots">${Array.from({ length: 7 }, (_, d) => `<i class="${d >= 7 - x.n - (x.on ? 0 : 1) && (d < 6 || x.on) ? 'f' : ''}"></i>`).join('')}</span></footer></article>`).join('') || `<p class="empty">Nothing here. ${filter === 'To do' ? 'Everything is ticked, enjoy the view.' : 'Tick a habit and it shows up here.'}</p>`}</div>
           ${editing ? '<form class="row add" data-form="habit"><input name="t" placeholder="New habit, e.g. Practise piano" required maxlength="40"><button class="btn dark">Add habit</button></form>' : ''}
         </section>${dayCards()}${new Date().getDay() === 0 ? `<div class="grid today-more">${X.weekCard()}</div>` : ''}`;
-      },
-    },
-
-    Homework: {
-      html() {
-        const all = allHomework(), open = all.filter(h => !S.hwDone[h.id]);
-        const groups = [
-          ['Overdue', open.filter(h => h.group !== 'check' && daysLeft(h.d) < 0 && h.d)],
-          ['Coming up', open.filter(h => h.group !== 'check' && (!h.d || daysLeft(h.d) >= 0))],
-          ['To check', open.filter(h => h.group === 'check')],
-          ['Done', all.filter(h => S.hwDone[h.id])],
-        ].filter(g => g[1].length);
-        const row = h => `<li class="hw ${S.hwDone[h.id] ? 'done' : ''}">
-          <button class="check" data-act="hw" data-v="${esc(h.id)}" aria-pressed="${!!S.hwDone[h.id]}" aria-label="Done: ${esc(h.title)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button>
-          <div><h3>${esc(h.title)}</h3><p class="muted">${esc([h.cls, h.due].filter(Boolean).join(' · '))}</p>
-          ${h.note || h.warn ? `<details><summary>Details</summary><p>${esc([h.note, h.warn && '⚠ ' + h.warn].filter(Boolean).join('\n\n'))}</p></details>` : ''}</div>
-          ${S.hwDone[h.id] ? '' : badge(daysLeft(h.d))}${h.mine ? `<button class="x" data-act="delhw" data-v="${esc(h.id)}" aria-label="Delete">×</button>` : ''}</li>`;
-        return head('Homework', `<strong class="dotfont">${open.length} to do</strong>`) + `<div class="grid">${noBrain()}
-          ${groups.map(([t, list]) => card(t, `${list.length}`, `<ul class="list">${list.map(row).join('')}</ul>`, 'span12')).join('') || '<p class="empty span12">Nothing left to do.</p>'}
-          ${card('Add homework', 'kept in this app only', '<form class="row" data-form="hw"><input name="t" placeholder="What is it?" required maxlength="80"><input name="c" placeholder="Subject" maxlength="30" class="narrow"><input name="d" type="date" class="date-in"><button class="btn dark">Add</button></form>', 'span12')}${X.mistakeCard()}</div>`;
       },
     },
 
@@ -546,7 +541,7 @@
 
   /* ---------- rendering ---------- */
   const names = ['Today', ...Object.keys(Views).filter(n => n !== 'Today')]; // Study sits second
-  let tab = names.find(n => slug(n) === location.hash.slice(1)) || 'Today';
+  let tab = names.find(n => slug(n) === location.hash.slice(1).replace('homework', 'study')) || 'Today';
   function slug(n) { return n.toLowerCase().replace(/ /g, '-'); }
 
   function render(enter = false) {
@@ -568,7 +563,7 @@
     movePill();
     render(true);
   }
-  const MAIN = ['Today', 'Study', 'Homework', 'Events'];
+  const MAIN = ['Today', 'Study', 'Events', 'Health'];
   const applyRail = () => { document.body.classList.toggle('wide', !!S.wide); $('.widen').setAttribute('aria-expanded', !!S.wide); };
   applyRail();
   $('#tabs').innerHTML = names.map(n => `<button data-v="${n}" data-tip="${n}" aria-label="${n}" class="${MAIN.includes(n) ? 'main' : 'extra'}">${ICON[n]}<span>${n}</span></button>`).join('')
@@ -632,6 +627,7 @@
     takeout: () => { const a = +prompt(`How much to take out? You have ${S.currency}${S.saved.toLocaleString('en-US')}.`); if (a > 0) S.saved = Math.max(0, S.saved - a); },
     delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; },
     nospend: d => { const i = S.nospend.indexOf(d.v); i < 0 ? S.nospend.push(d.v) : S.nospend.splice(i, 1); },
+    morehw: () => { moreHw = !moreHw; },
     home: d => { go(d.go || 'Today'); return false; },
     widen: () => { S.wide = !S.wide; applyRail(); save(); setTimeout(movePill, 380); return false; },
     approve: d => { if (S.approved[d.v]) delete S.approved[d.v]; else S.approved[d.v] = true; },
@@ -643,6 +639,7 @@
   const X = window.Extra({
     S, esc, card, money, toast, commit, save, I, allHomework,
     competitions: () => BRAIN.events || [],
+    homework: homeworkCard,
     block: on => { pushBlock(); safariBlock(on, on ? 10800 : 0); },
     open: (page, date) => { if (date && page === 'Calendar') { const [y, m, d] = date.split('-').map(Number); cur = new Date(y, m - 1, d); S.calView = 'day'; save(); } go(page); },
   });
