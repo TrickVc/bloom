@@ -98,6 +98,7 @@
     Finances: I('<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-2-6-2-6 .500s6 2 6 5-5 3-6 1M12 5.500v13"/>'),
     Homework: I('<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a1 1 0 0 0 1 1h14M8 8h7M8 12h5"/>'),
     Events: I('<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9 18h6"/>'),
+    Study: I('<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6"/>'),
     More: I('<path stroke-width="3.4" d="M5 12h.01M12 12h.01M19 12h.01"/>'),
     'Year in dots': I('<path stroke-width="3.200" d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/>'),
     'Monthly reset': I('<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/>'),
@@ -176,6 +177,7 @@
 
   const mk = () => (year === 2027 ? `${month}` : `${year}-${month}`);
   const Views = {
+    Study: { html: () => X.studyView() },
     Today: {
       html() {
         const h = now.getHours();
@@ -329,7 +331,7 @@
   const MODES = { focus: ['Focus', 25], rest: ['Break', 5], breathe: ['Breathe', 1] };
   let mode = 'focus', task = '', blockOpen = false, blocker = false;
   // The Focus Blocker extension (focus-blocker/) listens for this; a web page cannot block anything by itself.
-  const pushBlock = () => window.postMessage({ source: 'bloom', until: S.timer?.kind === 'focus' ? S.timer.end : 0, sites: S.block.sites, apps: S.block.apps }, '*');
+  const pushBlock = () => window.postMessage({ source: 'bloom', until: S.study ? S.study.start + 108e5 : S.timer?.kind === 'focus' ? S.timer.end : 0, sites: S.block.sites, apps: S.block.apps }, '*');
   addEventListener('message', e => {
     if (e.source !== window || e.data?.source !== 'bloom-blocker') return;
     const first = !blocker; blocker = true; pushBlock();
@@ -340,9 +342,9 @@
   // Safari has no such extension: the Bloom Focus app (focus-blocker/) is opened by link instead.
   const macSafari = /^Apple/.test(navigator.vendor) && /Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints;
   const clean = (text, re) => text.split('\n').map(x => x.trim().toLowerCase().replace(re, '')).filter(Boolean).join(',');
-  const safariBlock = on => {
+  const safariBlock = (on, seconds) => {
     if (!macSafari || S.block.mac === false) return;
-    const q = new URLSearchParams({ sec: Math.round((S.timer?.end - Date.now()) / 1000) || 0, sites: clean(S.block.sites, /^https?:\/\/|^www\.|\/.*$/g), apps: clean(S.block.apps, /,/g) });
+    const q = new URLSearchParams({ sec: seconds || Math.round((S.timer?.end - Date.now()) / 1000) || 0, sites: clean(S.block.sites, /^https?:\/\/|^www\.|\/.*$/g), apps: clean(S.block.apps, /,/g) });
     location.href = on ? `bloomfocus://start?${q.toString().replace(/\+/g, '%20')}` : 'bloomfocus://stop';
   };
 
@@ -543,7 +545,7 @@
   const monthNav = () => '<div class="row"><button class="round glass" data-act="month" data-v="-1" aria-label="Previous month">‹</button><button class="round glass" data-act="month" data-v="1" aria-label="Next month">›</button></div>';
 
   /* ---------- rendering ---------- */
-  const names = Object.keys(Views);
+  const names = ['Today', ...Object.keys(Views).filter(n => n !== 'Today')]; // Study sits second
   let tab = names.find(n => slug(n) === location.hash.slice(1)) || 'Today';
   function slug(n) { return n.toLowerCase().replace(/ /g, '-'); }
 
@@ -566,7 +568,7 @@
     movePill();
     render(true);
   }
-  const MAIN = ['Today', 'Homework', 'Events', 'Health'];
+  const MAIN = ['Today', 'Study', 'Homework', 'Events'];
   const applyRail = () => { document.body.classList.toggle('wide', !!S.wide); $('.widen').setAttribute('aria-expanded', !!S.wide); };
   applyRail();
   $('#tabs').innerHTML = names.map(n => `<button data-v="${n}" data-tip="${n}" aria-label="${n}" class="${MAIN.includes(n) ? 'main' : 'extra'}">${ICON[n]}<span>${n}</span></button>`).join('')
@@ -641,6 +643,7 @@
   const X = window.Extra({
     S, esc, card, money, toast, commit, save, I, allHomework,
     competitions: () => BRAIN.events || [],
+    block: on => { pushBlock(); safariBlock(on, on ? 10800 : 0); },
     open: (page, date) => { if (date && page === 'Calendar') { const [y, m, d] = date.split('-').map(Number); cur = new Date(y, m - 1, d); S.calView = 'day'; save(); } go(page); },
   });
   Object.assign(Act, X.acts);

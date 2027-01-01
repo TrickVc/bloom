@@ -659,8 +659,8 @@ body:has(.lock) .side { display: none; }
   #tabs { gap: 2px; }
   #tabs button { justify-content: center; padding: 0; height: 42px; }
   #tabs button svg { width: 21px; height: 21px; }
-  #tabs button:nth-of-type(5), #tabs button:nth-of-type(8) { margin-top: 13px; }
-  #tabs button:nth-of-type(5)::before, #tabs button:nth-of-type(8)::before { content: ""; position: absolute; top: -8px; left: 14px; right: 14px; height: 1px; background: var(--edge); }
+  #tabs button:nth-of-type(6), #tabs button:nth-of-type(9) { margin-top: 13px; }
+  #tabs button:nth-of-type(6)::before, #tabs button:nth-of-type(9)::before { content: ""; position: absolute; top: -8px; left: 14px; right: 14px; height: 1px; background: var(--edge); }
   [data-tip]:not(body.wide *)::after { content: attr(data-tip); position: absolute; left: calc(100% + 16px); top: 50%; translate: -6px -50%; background: #1f2a4d; color: #fff; font-size: 12.5px; font-weight: 600; white-space: nowrap; padding: 6px 11px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .18s, translate .18s; z-index: 9; }
   #tabs button[aria-current="page"]:not(body.wide *)::after { display: block; width: auto; height: auto; margin: 0; }
   [data-tip]:not(body.wide *):is(:hover, :focus-visible)::after { opacity: 1; translate: 0 -50%; }
@@ -704,3 +704,21 @@ form[data-form="exam"] { flex-wrap: wrap; } form[data-form="exam"] input { flex:
 .scores svg { width: 100%; height: 54px; } .scores polyline { fill: none; stroke: #7a63d8; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .scores line { stroke: #e4587e; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
 .week-q { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; } .week-q label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; }
 .capture .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+
+/* study tab */
+.study-top { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 18px; text-align: center; }
+.study-top strong { font-size: clamp(56px, 11vw, 96px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+.dday { padding: 5px 12px; border-radius: 30px; font-weight: 700; font-size: 12.5px; }
+.subj { display: flex; align-items: center; gap: 12px; } .subj > span { flex: 1; font-size: 15px; font-weight: 700; } .subj b { font-size: 15px; }
+.subj.on { outline: 2px solid #7a63d8; }
+.play { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #16131f; }
+.play .ico { width: 18px; height: 18px; fill: currentColor; stroke-width: 2.6; }
+.plan-sub { font-weight: 800; font-size: 13px; border-left: 4px solid var(--c); padding-left: 8px; }
+form[data-form="stodo"] { flex-wrap: wrap; } form[data-form="stodo"] input { flex: 1 1 140px; }
+.week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; font-size: 12px; font-weight: 700; }
+.week-bars > div { display: flex; flex-direction: column; align-items: center; gap: 4px; } .week-bars small { min-height: 1.4em; }
+.week-bars i { width: 100%; max-width: 38px; height: 90px; display: flex; align-items: flex-end; border-radius: 12px; background: var(--well); overflow: hidden; } .week-bars b { width: 100%; background: #9c8be0; }
+.week-bars .now span { color: #e4587e; }
+.card label.check-row { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; }
+.card label.check-row input { width: auto; flex: none; }
+form[data-form="stodo"] select { min-height: 40px; padding: 0 12px; border-radius: 30px; background: var(--well); border: 1px solid var(--edge); }
