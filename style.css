@@ -794,3 +794,8 @@ html[data-look="white"] :is(.glass, .card, .panel, .side), html[data-look="black
 [data-look="black"] .gcard { background: #1c1c1e; color: #f5f5f7; } [data-look="black"] .gcard small { color: #a1a1a6; } [data-look="black"] .gcard .bar { background: rgba(255,255,255,.14); }
 [data-look="white"] .gcard { background: #fff; border: 1px solid var(--edge); box-shadow: var(--shadow); }
 html[data-look="black"] .sheet { background: #1c1c1e; --ink: #f5f5f7; --soft: #a1a1a6; --well: #2c2c2e; --edge: rgba(255,255,255,.14); }
+
+/* Today opens on the scenery, like the reference video: greeting over the view, cards below it */
+html:not([data-look="white"]):not([data-look="black"]) .home-top { min-height: clamp(300px, 54vh, 520px); align-items: flex-start; align-content: flex-start; }
+@media (max-width: 700px) { html:not([data-look="white"]):not([data-look="black"]) .home-top { min-height: 52svh; flex-direction: column; flex-wrap: nowrap; justify-content: space-between; align-items: stretch; } }
+[data-time="night"]:not([data-look="black"]) body[data-tab="today"] :is(.card, .panel) { background-color: rgba(34,44,104,.72); }
