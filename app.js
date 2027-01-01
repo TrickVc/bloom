@@ -25,7 +25,7 @@
     nospend: [],
     events: { '2027-1-1': ['New year reset'], '2027-1-8': ['Study plan review'] },
     goals: [{ t: 'Read 24 books', v: 1, of: 24 }, { t: 'Hike 10 new trails', v: 0, of: 10 }, { t: 'Save for a trip', v: 3, of: 12 }],
-    mood: {}, notes: {}, approved: {}, todos: [], tx: [], block: { sites: 'youtube.com\ninstagram.com\ntiktok.com', apps: '' }, reset: {}, homework: [], hwDone: {},
+    mood: {}, notes: {}, approved: {}, todos: [], tx: [], block: { sites: 'youtube.com\nnetflix.com\ndiscord.com\ninstagram.com\ntiktok.com\nfacebook.com\nx.com\ntwitter.com\nreddit.com\ntwitch.tv', apps: 'Discord' }, reset: {}, homework: [], hwDone: {},
   });
 
   const KEY = 'bloom-planner-v1';
@@ -48,6 +48,7 @@
   }
   const monday = iso(back((today.getDay() + 6) % 7));
   if (S.weekOf !== monday) Object.assign(S, { weekOf: monday, workouts: [] });
+  if (S.block.sites === 'youtube.com\ninstagram.com\ntiktok.com' && !S.block.apps) S.block = { ...S.block, ...sample().block }; // the longer list, unless you edited it
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('Storage is full. Clear some entries and try again.'); } };
   save();
   const money = n => esc(S.currency) + Math.round(n).toLocaleString('en-US');
@@ -340,13 +341,13 @@
   const macSafari = /^Apple/.test(navigator.vendor) && /Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints;
   const clean = (text, re) => text.split('\n').map(x => x.trim().toLowerCase().replace(re, '')).filter(Boolean).join(',');
   const safariBlock = on => {
-    if (!macSafari || !S.block.mac) return;
+    if (!macSafari || S.block.mac === false) return;
     const q = new URLSearchParams({ sec: Math.round((S.timer?.end - Date.now()) / 1000) || 0, sites: clean(S.block.sites, /^https?:\/\/|^www\.|\/.*$/g), apps: clean(S.block.apps, /,/g) });
     location.href = on ? `bloomfocus://start?${q.toString().replace(/\+/g, '%20')}` : 'bloomfocus://stop';
   };
 
-  const blockList = () => `<details class="blocklist" ${blockOpen ? 'open' : ''}><summary>Block while focusing · ${macSafari ? (S.block.mac ? 'on' : 'off') : blocker ? 'blocker on' : 'blocker not installed'}</summary>
-      ${macSafari ? `<label class="check-row"><input type="checkbox" data-mac ${S.block.mac ? 'checked' : ''}> Block with the Bloom Focus app on this Mac</label>` : ''}
+  const blockList = () => `<details class="blocklist" ${blockOpen ? 'open' : ''}><summary>Block while focusing · ${macSafari ? (S.block.mac === false ? 'off' : 'on') : blocker ? 'blocker on' : 'blocker not installed'}</summary>
+      ${macSafari ? `<label class="check-row"><input type="checkbox" data-mac ${S.block.mac === false ? '' : 'checked'}> Block with the Bloom Focus app on this Mac</label>` : ''}
       <label>Sites and domains, one per line<textarea data-block="sites" rows="3" placeholder="youtube.com">${esc(S.block.sites)}</textarea></label>
       <label>Mac apps, one per line<textarea data-block="apps" rows="2" placeholder="Discord">${esc(S.block.apps)}</textarea></label>
       ${blocker || macSafari ? '' : '<p class="muted">On the Mac, load the folder focus-blocker into Chrome. On iPhone, use Screen Time.</p>'}</details>`;
