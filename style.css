@@ -714,7 +714,12 @@ form[data-form="exam"] { flex-wrap: wrap; } form[data-form="exam"] input { flex:
 .play { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #16131f; }
 .play .ico { width: 18px; height: 18px; fill: currentColor; stroke-width: 2.6; }
 .hw-add input[name="t"] { flex: 1 1 160px; } .hw-add { flex-wrap: wrap; }
-.miss-toggle { display: block; margin: 18px auto; }
+.under { display: flex; justify-content: center; gap: 22px; margin: 18px 0; }
+.goal { display: flex; align-items: center; gap: 10px; width: min(360px, 90%); font-size: 12px; font-weight: 700; color: var(--soft); }
+.goal i { flex: 1; height: 8px; border-radius: 9px; background: var(--well); overflow: hidden; } .goal b { display: block; height: 100%; background: linear-gradient(90deg, #ffc1d5, #e4587e); }
+.heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 420px; width: 100%; margin: 0 auto; text-align: center; font-size: 11px; font-weight: 700; }
+.heat i { font-style: normal; aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; background: var(--well); }
+.heat i.h1 { background: #ffd9e4; color: #4a1730; } .heat i.h2 { background: #ffb3c9; color: #4a1730; } .heat i.h3 { background: #f07fa2; color: #fff; } .heat i.h4 { background: #d2456f; color: #fff; } .heat i.later { opacity: .35; }
 .grid > .span5, .grid > .span7 { grid-column: span 12; }
 @media (min-width: 901px) { .grid > .span5 { grid-column: span 5; } .grid > .span7 { grid-column: span 7; } }
 .card label.check-row { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; }

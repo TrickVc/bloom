@@ -81,30 +81,47 @@
       const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
       if (s >= 300) (S.events[iso(a)] ||= []).push({ t: `Study: ${name}`, s: hm(a), e: iso(a) === iso(b) ? hm(b) : '23:59', c: 'wisteria' });
     }
-    let showMiss = false;
+    let showMiss = false, showHistory = false;
+    S.studyGoal ||= 4; // hours a day
+    const goalBar = s => `<div class="goal" title="Daily goal ${S.studyGoal}h"><i><b id="sgoal" style="width:${Math.min(100, (s / (S.studyGoal * 3600)) * 100)}%"></b></i><span>${s >= S.studyGoal * 3600 ? 'goal reached 🌸' : `goal ${S.studyGoal}h`}</span></div>`;
+    // five weeks, Monday first; darker means more of the daily goal
+    const history = () => {
+      const from = add(monday(), -28), cells = Array.from({ length: 35 }, (_, i) => add(from, i));
+      return card('History', 'last 5 weeks', `<div class="heat">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<span>${d}</span>`).join('')}${cells.map(d => {
+        const s = secs(ymd(d)), level = !s ? 0 : Math.min(4, Math.ceil((s / (S.studyGoal * 3600)) * 4));
+        return `<i class="h${level} ${d > now0 ? 'later' : ''}" title="${short(ymd(d))}: ${dur(s / 60)}">${d.getDate()}</i>`; }).join('')}</div>`, 'span12');
+    };
+    // the screen stays on while the stopwatch runs, where the browser allows it
+    let lock = null;
+    const awake = async () => { try { if (S.study && !document.hidden) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch { /* not allowed here */ } };
+    document.addEventListener('visibilitychange', awake);
     const studyView = () => {
       const day = ymd(new Date()), exam = upcoming()[0], on = S.study?.sub;
       const week = Array.from({ length: 7 }, (_, i) => secs(ymd(add(monday(), i)))).reduce((a, s) => a + s, 0);
       const due = dueMistakes().length;
       return `<div class="study-top">${exam ? `<span class="glass dday">D-${left(exam.d)} · ${esc(exam.t)}</span>` : ''}
-          <strong id="stotal">${clock(secs(day))}</strong><p class="muted">${on ? `Studying ${esc(on)}${S.block.study === false ? '' : ' · distractions blocked'}` : 'Studied today'}${week >= 60 ? ` · ${dur(week / 60)} this week` : ''}</p></div>
+          <strong id="stotal">${clock(secs(day))}</strong><p class="muted">${on ? `Studying ${esc(on)}${S.block.study === false ? '' : ' · distractions blocked'}` : 'Studied today'}${week >= 60 ? ` · ${dur(week / 60)} this week` : ''}</p>${goalBar(secs(day))}</div>
         <div class="grid">
         ${card('Subjects', S.subjects.length ? 'press play' : 'add the ones you study', `<ul class="list">${S.subjects.map((x, i) => `<li class="subj ${on === x.n ? 'on' : ''}">
               <button class="play" style="--c:${esc(x.c)}" data-act="${on === x.n ? 'studystop' : 'study'}" data-v="${esc(x.n)}" aria-label="${on === x.n ? 'Stop' : 'Start'} ${esc(x.n)}">${on === x.n ? I('<path d="M9 6v12M15 6v12"/>') : I('<path d="M8 5l11 7-11 7z"/>')}</button>
               <span>${esc(x.n)}</span><b data-sub="${esc(x.n)}">${clock(secs(day, x.n))}</b>
               ${editSubs ? `<button class="x" data-act="delsub" data-i="${i}" aria-label="Delete ${esc(x.n)}">×</button>` : ''}</li>`).join('')}</ul>
           ${editSubs || !S.subjects.length ? `<form class="row" data-form="subject"><input name="n" placeholder="New subject" aria-label="New subject" required maxlength="24"><button class="btn dark">Add</button></form>
-            <label class="check-row"><input type="checkbox" data-studyblock ${S.block.study === false ? '' : 'checked'}> Block distractions while studying</label>${ctx.blockList()}` : ''}
+            <label class="check-row">Daily goal (hours) <input type="number" data-studygoal min="1" max="16" value="${S.studyGoal}"></label><label class="check-row"><input type="checkbox" data-studyblock ${S.block.study === false ? '' : 'checked'}> Block distractions while studying</label>${ctx.blockList()}` : ''}
           ${S.subjects.length ? '' : '<p class="muted">Add a subject, then press play to time it.</p>'}
           <button class="link" data-act="editsubs">${editSubs ? 'Done' : 'Edit'}</button>`, 'span5')}
         ${ctx.homework()}</div>
-        <button class="link miss-toggle" data-act="showmiss">${showMiss ? 'Hide mistake log' : `Mistake log${due ? ` · ${due} to review` : ''}`}</button>
+        <div class="under"><button class="link" data-act="showhist">${showHistory ? 'Hide history' : 'History'}</button><button class="link" data-act="showmiss">${showMiss ? 'Hide mistake log' : `Mistake log${due ? ` · ${due} to review` : ''}`}</button></div>
+        ${showHistory ? `<div class="grid">${history()}</div>` : ''}
         ${showMiss ? `<div class="grid">${mistakeCard()}</div>` : ''}`;
     };
     setInterval(() => {
       const el = document.querySelector('#stotal');
-      if (!S.study || !el) return;
+      if (!S.study) return;
       const day = ymd(new Date());
+      document.title = `${clock(secs(day))} · ${S.study.sub}`;
+      if (!el) return;
+      const bar = document.querySelector('#sgoal'); if (bar) bar.style.width = `${Math.min(100, (secs(day) / (S.studyGoal * 3600)) * 100)}%`;
       el.textContent = clock(secs(day));
       document.querySelectorAll('.subj.on b').forEach(b => { b.textContent = clock(secs(day, b.dataset.sub)); });
     }, 1000);
@@ -282,6 +299,7 @@
     document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); capture(); } });
     document.addEventListener('input', e => {
       const t = e.target;
+      if (t.dataset.studygoal !== undefined && +t.value) { S.studyGoal = Math.max(1, Math.min(16, +t.value)); ctx.save(); }
       if (t.dataset.studyblock !== undefined) { S.block.study = t.checked; ctx.save(); }
       if (t.dataset.week) { (S.weekly[t.dataset.k] ||= {})[t.dataset.week] = t.value; ctx.save(); }
     });
@@ -289,8 +307,9 @@
 
     const acts = {
       capture: () => { capture(); return false; },
-      study: d => { endStudy(); delete S.timer; S.study = { sub: d.v, start: Date.now() }; if (S.block.study !== false) ctx.block(true); },
-      studystop: () => { endStudy(); ctx.block(false); },
+      study: d => { endStudy(); delete S.timer; S.study = { sub: d.v, start: Date.now() }; if (S.block.study !== false) ctx.block(true); awake(); },
+      studystop: () => { endStudy(); ctx.block(false); awake(); document.title = '2027 Bloom'; },
+      showhist: () => { showHistory = !showHistory; },
       showmiss: () => { showMiss = !showMiss; },
       editsubs: () => { editSubs = !editSubs; },
       delsub: d => { if (S.study?.sub === S.subjects[d.i].n) { endStudy(); ctx.block(false); } S.subjects.splice(d.i, 1); },
