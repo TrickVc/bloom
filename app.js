@@ -90,7 +90,12 @@
   function moveClimber() {
     $$('#garden .bloomer').forEach((f, i) => f.classList.toggle('on', i < doneCount()));
   }
-  const applyTime = () => { document.documentElement.dataset.time = time(); };
+  const shown = () => ({ white: 'day', black: 'night' })[S.look] || time(); // plain looks borrow the day or night colours
+  const applyTime = () => {
+    const root = document.documentElement;
+    root.dataset.time = shown(); root.dataset.look = S.look || 'scenery';
+    $('meta[name="theme-color"]')?.setAttribute('content', { white: '#f5f5f7', black: '#000000' }[S.look] || '#c0c2ec');
+  };
 
   if (matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
     addEventListener('pointermove', e => $('#scene').style.setProperty('--mx', (e.clientX / innerWidth - .5).toFixed(3)), { passive: true });
@@ -345,6 +350,7 @@
       html() {
         return head('Settings') + `<div class="grid">
           ${card('About you', '', `<label>Your name<input data-set="name" value="${esc(S.name)}" maxlength="24"></label><label>Word for 2027<input data-set="word" value="${esc(S.word)}" maxlength="20"></label><label>Currency sign<input data-set="currency" value="${esc(S.currency)}" maxlength="3"></label><label>Savings goal<input data-set="goal" type="number" min="1" value="${S.goal}"></label>`, 'span6')}
+          ${card('Look', '', `<div class="pills">${[['', 'Scenery'], ['white', 'White'], ['black', 'Black']].map(([v, n]) => `<button class="btn ${(S.look || '') === v ? 'dark' : ''}" data-act="look" data-v="${v}" aria-pressed="${(S.look || '') === v}">${n}</button>`).join('')}</div>`, 'span12')}
           ${card('Sky', 'follows your clock on auto', `<div class="pills">${['auto', ...TIMES].map(t => `<button class="btn ${S.time === t ? 'dark' : ''}" data-act="time" data-v="${t}">${t}</button>`).join('')}</div>
             <p class="muted">Scene, a new one each day on auto</p><div class="vibes">${['auto', ...Art.SCENES].map(t => `<button class="${S.scene === t ? 'on' : ''}" data-act="scene" data-v="${t}" aria-pressed="${S.scene === t}">${Art.thumb(t)}<span>${t}</span></button>`).join('')}</div>
             <h2 class="sub">Your data</h2><p class="muted">Kept on this device, and synced if you turn it on below.</p>`, 'span6')}${sync?.settingsCard() || ''}${X.backupCard()}</div>`;
@@ -589,7 +595,7 @@
     },
     delhabit: d => S.habits.splice(d.i, 1),
     hday: d => { const h = S.habits[d.i], on = !logOf(h).includes(d.v); markDay(h, d.v, on); if (d.v === ymd(today)) S.points = Math.max(0, S.points + (on ? 10 : -10)); },
-    filter: d => { filter = d.v; }, edit: () => { editing = !editing; }, time: d => { S.time = d.v; }, scene: d => { S.scene = d.v; },
+    filter: d => { filter = d.v; }, edit: () => { editing = !editing; }, time: d => { S.time = d.v; }, look: d => { S.look = d.v; }, scene: d => { S.scene = d.v; },
     peek: () => { document.body.classList.add('peek'); return false; },
     month: d => { const m = new Date(year, month + +d.v, 1); month = m.getMonth(); year = m.getFullYear(); picked = 1; },
     calview: d => { S.calView = d.v; }, caltoday: () => { cur = new Date(today.getFullYear(), today.getMonth(), today.getDate()); },
@@ -732,7 +738,7 @@
     const d = new Date();
     if (iso(d) !== iso(today)) return location.reload(); // midnight: new date, new landscape, fresh trackers
     const c = $('#clock'); if (c) c.textContent = d.toTimeString().slice(0, 5);
-    if (document.documentElement.dataset.time !== time()) { applyTime(); if (tab === 'Today' && !editing) render(); }
+    if (document.documentElement.dataset.time !== shown()) { applyTime(); if (tab === 'Today' && !editing) render(); }
   };
   setInterval(tick, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { pull(); tick(); } });

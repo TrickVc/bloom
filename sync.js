@@ -2,7 +2,7 @@
 (() => {
   const REPO = 'TrickVc/bloom-sync', FILE = `https://api.github.com/repos/${REPO}/contents/state.enc`;
   const STORE = 'bloom-sync';
-  const LOCAL = ['time', 'scene', 'calView', 'wide', 'timer', 'backupAt', 'imported', 'cal', 'fresh', 'ownSubjects']; // stays on this device
+  const LOCAL = ['look', 'time', 'scene', 'calView', 'wide', 'timer', 'backupAt', 'imported', 'cal', 'fresh', 'ownSubjects']; // stays on this device
   const COUNTERS = ['points', 'saved', 'water']; // both sides' changes add up
 
   /* ---------- three-way merge: what each side changed since they last agreed ---------- */
