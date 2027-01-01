@@ -50,6 +50,11 @@
     }
     const monday = iso(back((today.getDay() + 6) % 7));
     if (st.weekOf !== monday) Object.assign(st, { weekOf: monday, workouts: [] });
+    // A new month starts the budget from zero. The list of what you bought is kept.
+    const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+    if (st.budgetMonth && st.budgetMonth !== ym) st.budget.forEach(b => { b[1] = 0; });
+    st.budgetMonth = ym;
+    (st.income || []).forEach(x => { x[2] ||= ym; });
   };
   if (S.day !== iso(today)) Object.assign(S, { time: 'auto', scene: 'auto' });
   roll(S);
@@ -301,7 +306,7 @@
 
     Finances: {
       html() {
-        const inn = S.income.reduce((a, x) => a + x[1], 0), out = S.budget.reduce((a, x) => a + x[1], 0), p = Math.min(1, S.saved / S.goal);
+        const inn = S.income.reduce((a, x) => a + (x[2] === S.budgetMonth ? x[1] : 0), 0), out = S.budget.reduce((a, x) => a + x[1], 0), p = Math.min(1, S.saved / S.goal);
         const n = new Date(year, month + 1, 0).getDate();
         return head(`Finances · ${fmt(new Date(year, month), { month: 'long' })} ${year}`, monthNav()) + `<div class="grid">
           ${card('Savings jar', `goal ${money(S.goal)}`, `<div class="jar"><span class="lid"></span><em>${esc(S.currency)}</em><span class="body"><span style="height:${p * 100}%"></span></span></div>
@@ -313,9 +318,9 @@
               <div class="well row between"><div>Left to spend or save<strong class="dotfont">${money(inn - out)}</strong></div>
                 <svg class="pig" viewBox="0 0 120 90"><path d="M22 22l4-18 18 12zM98 22L90 6 76 18z" fill="#f6b8c4"/><ellipse cx="60" cy="48" rx="46" ry="34" fill="#fbe3ea" stroke="#eea3b5" stroke-width="2.5"/><path d="M15 52a46 34 0 0 0 90 0z" fill="#ffe08f"/><path d="M36 76v10M50 80v8M72 80v8M86 74v12" stroke="#f6b8c4" stroke-width="9" stroke-linecap="round"/><path d="M48 18h24" stroke="#c9798c" stroke-width="4" stroke-linecap="round"/><circle cx="84" cy="36" r="3.500" fill="#24304f"/><ellipse cx="103" cy="49" rx="11" ry="9" fill="#f6b8c4"/><path d="M100 49h.01M107 49h.01" stroke="#a35468" stroke-width="3" stroke-linecap="round"/></svg></div>
               <form class="row" data-form="income"><input name="t" placeholder="Income, e.g. allowance" required maxlength="30"><input name="a" type="number" min="1" placeholder="${esc(S.currency)}" required class="narrow"><button class="btn">Add</button></form>
-              <ul class="list">${S.income.map(([t, a], i) => `<li><span>${esc(t)}</span><b class="dotfont">${money(a)}</b><button class="x" data-act="delincome" data-i="${i}" aria-label="Delete">×</button></li>`).join('')}</ul>`, 'span8')}
+              <ul class="list">${S.income.map(([t, a, m], i) => m !== S.budgetMonth ? '' : `<li><span>${esc(t)}</span><b class="dotfont">${money(a)}</b><button class="x" data-act="delincome" data-i="${i}" aria-label="Delete">×</button></li>`).join('')}</ul>`, 'span8')}
           ${card('Budget', budEdit ? 'change a name or monthly limit' : 'tap a category, then add what you spent', `${budEdit
-              ? `${S.budget.map(([t, , max], i) => `<div class="budedit"><input data-bud="${i}" data-f="0" value="${esc(t)}" maxlength="18" aria-label="Category name"><input data-bud="${i}" data-f="2" type="number" min="0" value="${max}" aria-label="Limit for ${esc(t)}"></div>`).join('')}<button class="link" data-act="budadd">+ Add category</button>`
+              ? `${S.budget.map(([t, , max], i) => `<div class="budedit"><input data-bud="${i}" data-f="0" value="${esc(t)}" maxlength="18" aria-label="Category name"><input data-bud="${i}" data-f="2" type="number" min="0" value="${max}" aria-label="Limit for ${esc(t)}"></div>`).join('')}<button class="link" data-act="budadd">+ Add category</button><button class="link" data-act="budreset">Reset this month to 0</button>`
               : S.budget.map(([t, v, max], i) => `<button class="bud ${cat === i ? 'on' : ''}" data-act="cat" data-i="${i}"><span>${esc(t)}</span><span class="bar"><i class="${v > max ? 'over' : ''}" style="width:${Math.min(1, v / (max || 1)) * 100}%"></i></span><span>${money(v)} / ${max}</span></button>`).join('')}
               <button class="link" data-act="budedit">${budEdit ? 'Done' : 'Edit budget'}</button>
               <form class="row" data-form="spend"><input name="t" placeholder="What for?" aria-label="What for" maxlength="40"><input name="a" type="number" min="1" placeholder="${esc(S.currency)} ${S.budget[cat][0]}" aria-label="Amount" required class="narrow"><button class="btn dark">Add</button></form>
@@ -607,12 +612,12 @@
     },
     feel: d => { const k = moodKey(new Date()); S.mood[k] = S.mood[k] === +d.v ? 0 : +d.v; },
     todo: d => { S.todos[d.i].done = !S.todos[d.i].done; }, deltodo: d => { S.todos.splice(d.i, 1); },
-    deltx: d => { const [x] = S.tx.splice(d.i, 1); if (x.c != null) S.budget[x.c][1] = Math.max(0, S.budget[x.c][1] - x.a); },
+    deltx: d => { const [x] = S.tx.splice(d.i, 1); if (x.c != null && String(x.d).startsWith(S.budgetMonth)) S.budget[x.c][1] = Math.max(0, S.budget[x.c][1] - x.a); },
     delwork: d => S.workouts.splice(d.i, 1),
     goal: d => { const g = S.goals[d.i]; g.v = Math.max(0, Math.min(g.of, g.v + +d.v)); }, delgoal: d => S.goals.splice(d.i, 1),
     coin: d => { S.saved += +d.v; setTimeout(() => $('.jar')?.classList.add('drop')); },
     takeout: () => { const a = +prompt(`How much to take out? You have ${S.currency}${S.saved.toLocaleString('en-US')}.`); if (a > 0) S.saved = Math.max(0, S.saved - a); },
-    delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; }, budedit: () => { budEdit = !budEdit; }, budadd: () => { S.budget.push(['New', 0, 100]); },
+    delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; }, budedit: () => { budEdit = !budEdit; }, budadd: () => { S.budget.push(['New', 0, 100]); }, budreset: () => { if (!confirm('Set this month’s spending to 0 and clear this month’s list?')) return false; S.budget.forEach(b => { b[1] = 0; }); S.tx = S.tx.filter(x => !String(x.d).startsWith(S.budgetMonth)); budEdit = false; },
     nospend: d => { const i = S.nospend.indexOf(d.v); i < 0 ? S.nospend.push(d.v) : S.nospend.splice(i, 1); },
     morehw: () => { moreHw = !moreHw; },
     home: d => { go(d.go || 'Today'); return false; },
@@ -680,7 +685,7 @@
       cur = day; form.closest('dialog').close();
     },
     goal: f => S.goals.push({ t: f.t, v: 0, of: Math.max(1, +f.of) }),
-    save: f => { S.saved += +f.a; }, income: f => S.income.push([f.t, +f.a]), spend: f => { S.budget[cat][1] += +f.a; S.tx.unshift({ d: ymd(new Date()), c: cat, a: +f.a, t: f.t || S.budget[cat][0] }); },
+    save: f => { S.saved += +f.a; }, income: f => S.income.push([f.t, +f.a, S.budgetMonth]), spend: f => { S.budget[cat][1] += +f.a; S.tx.unshift({ d: ymd(new Date()), c: cat, a: +f.a, t: f.t || S.budget[cat][0] }); },
     todo: f => S.todos.push({ t: f.t, done: false }),
   };
   Object.assign(FORMS, X.forms, sync.forms);
