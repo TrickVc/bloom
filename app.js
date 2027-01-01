@@ -567,6 +567,7 @@
     if (b) Object.assign($('#pill').style, { width: `${b.offsetWidth}px`, height: `${b.offsetHeight}px`, translate: `${b.offsetLeft}px ${b.offsetTop}px` });
   }
   addEventListener('resize', movePill);
+  new ResizeObserver(movePill).observe($('#tabs')); // the side bar grows on hover
   document.fonts.ready.then(movePill);
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('button');
