@@ -336,10 +336,20 @@
   });
   setTimeout(() => window.postMessage({ source: 'bloom', hello: true }, '*'), 300);
 
-  const blockList = () => `<details class="blocklist" ${blockOpen ? 'open' : ''}><summary>Block while focusing · ${blocker ? 'blocker on' : 'blocker not installed'}</summary>
+  // Safari has no such extension: the Bloom Focus app (focus-blocker/) is opened by link instead.
+  const macSafari = /^Apple/.test(navigator.vendor) && /Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints;
+  const clean = (text, re) => text.split('\n').map(x => x.trim().toLowerCase().replace(re, '')).filter(Boolean).join(',');
+  const safariBlock = on => {
+    if (!macSafari || !S.block.mac) return;
+    const q = new URLSearchParams({ sec: Math.round((S.timer?.end - Date.now()) / 1000) || 0, sites: clean(S.block.sites, /^https?:\/\/|^www\.|\/.*$/g), apps: clean(S.block.apps, /,/g) });
+    location.href = on ? `bloomfocus://start?${q.toString().replace(/\+/g, '%20')}` : 'bloomfocus://stop';
+  };
+
+  const blockList = () => `<details class="blocklist" ${blockOpen ? 'open' : ''}><summary>Block while focusing · ${macSafari ? (S.block.mac ? 'on' : 'off') : blocker ? 'blocker on' : 'blocker not installed'}</summary>
+      ${macSafari ? `<label class="check-row"><input type="checkbox" data-mac ${S.block.mac ? 'checked' : ''}> Block with the Bloom Focus app on this Mac</label>` : ''}
       <label>Sites and domains, one per line<textarea data-block="sites" rows="3" placeholder="youtube.com">${esc(S.block.sites)}</textarea></label>
       <label>Mac apps, one per line<textarea data-block="apps" rows="2" placeholder="Discord">${esc(S.block.apps)}</textarea></label>
-      ${blocker ? '' : '<p class="muted">On the Mac, load the folder focus-blocker into Chrome. On iPhone, use Screen Time.</p>'}</details>`;
+      ${blocker || macSafari ? '' : '<p class="muted">On the Mac, load the folder focus-blocker into Chrome. On iPhone, use Screen Time.</p>'}</details>`;
   const minutes = () => (mode === 'focus' ? X.length() : MODES[mode][1]);
   const left = () => { const s = S.timer ? Math.max(0, Math.round((S.timer.end - Date.now()) / 1000)) : minutes() * 60; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -609,8 +619,8 @@
     },
     feel: d => { const k = moodKey(new Date()); S.mood[k] = S.mood[k] === +d.v ? 0 : +d.v; },
     mode: d => { mode = d.v; },
-    start: () => { const start = Date.now(); S.timer = { kind: mode, start, end: start + minutes() * 60000, label: mode === 'focus' ? task : '', sub: mode === 'focus' ? X.subject() : '' }; pushBlock(); },
-    stop: () => { S.timer = null; pushBlock(); },
+    start: () => { const start = Date.now(); S.timer = { kind: mode, start, end: start + minutes() * 60000, label: mode === 'focus' ? task : '', sub: mode === 'focus' ? X.subject() : '' }; pushBlock(); if (mode === 'focus') safariBlock(true); },
+    stop: () => { const was = S.timer?.kind; S.timer = null; pushBlock(); if (was === 'focus') safariBlock(false); },
     todo: d => { S.todos[d.i].done = !S.todos[d.i].done; }, deltodo: d => { S.todos.splice(d.i, 1); },
     deltx: d => { const [x] = S.tx.splice(d.i, 1); if (x.c != null) S.budget[x.c][1] = Math.max(0, S.budget[x.c][1] - x.a); },
     delwork: d => S.workouts.splice(d.i, 1),
@@ -684,6 +694,7 @@
 
   document.addEventListener('toggle', e => { if (e.target.classList?.contains('blocklist')) blockOpen = e.target.open; }, true);
   document.addEventListener('change', async e => {
+    if (e.target.dataset.mac !== undefined) { S.block.mac = e.target.checked; return commit(); }
     if (e.target.id !== 'ics' || !e.target.files[0]) return;
     const n = readICS(await e.target.files[0].text());
     commit();
