@@ -87,12 +87,12 @@
         let remote = null;
         if (file) try { remote = await unseal(file.content); } catch { throw new Error('The synced copy uses a different password.'); }
         if (remote) ctx.roll(remote); // yesterday's copy gets the same new-day reset before comparing
-        const base = conf.base || shared(ctx.pristine());
+        const latest = read(); // another tab may have synced while this one waited
+        const base = latest.base || shared(ctx.pristine());
         ctx.roll(base);
         if (remote) {
           const before = shared(S), next = merge(base, before, remote);
-          conf.base = remote; // from here on, only what this device changed counts as its own
-          write(conf);
+          write({ ...latest, base: remote }); // from here on, only what this device changed counts as its own
           if (!same(next, before)) apply(next);
         }
         const out = shared(S);

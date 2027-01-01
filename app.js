@@ -618,6 +618,19 @@
     mood: d => { S.mood[d.v] = ((S.mood[d.v] || 0) + 1) % 5; },
   };
   const commit = () => { save(); render(); };
+  // Redraw after data changed by itself, but never under someone who is typing.
+  const redraw = () => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.querySelector('dialog[open]')) render(); };
+  // Another tab saved: take its copy, so this tab never writes old data back over it.
+  const pull = () => {
+    const raw = localStorage.getItem(KEY);
+    if (!raw || raw === JSON.stringify(S)) return;
+    const next = JSON.parse(raw);
+    Object.keys(S).forEach(k => { if (!(k in next)) delete S[k]; });
+    Object.assign(S, next);
+    redraw();
+  };
+  addEventListener('storage', e => { if (e.key === KEY) pull(); });
+  addEventListener('pageshow', pull);
   const X = window.Extra({
     S, esc, card, money, toast, commit, save, I, allHomework,
     competitions: () => BRAIN.events || [],
@@ -631,7 +644,7 @@
     S, esc, card, toast, roll,
     // what a brand new device starts with, so its untouched defaults never overwrite your data
     pristine: () => { const s = sample(); s.habits.forEach(h => { h.n = 0; h.on = false; }); return { ...s, points: 0, water: 0, steps: 0, sleep: 0, history: {}, workouts: [], saved: 0, income: [], budget: s.budget.map(b => [b[0], 0, b[2]]), nospend: [], goals: [], events: {}, subjects: [], focusLog: [], mistakes: [], exams: [], portfolio: [], map: [], weekly: {} }; },
-    changed: () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* full */ } const a = document.activeElement; if (!/^(INPUT|TEXTAREA|SELECT)$/.test(a?.tagName) && !document.querySelector('dialog[open]')) render(); },
+    changed: () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* full */ } redraw(); },
   });
   Object.assign(Act, sync.acts);
 
@@ -716,7 +729,7 @@
     if (document.documentElement.dataset.time !== time()) { applyTime(); if (tab === 'Today' && !editing) render(); }
   };
   setInterval(tick, 15000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pull(); tick(); } });
   go(tab);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 })();
