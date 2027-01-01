@@ -744,21 +744,25 @@ form[data-form="stodo"] select { min-height: 40px; padding: 0 12px; border-radiu
 
 /* goal board */
 .pinbar { display: flex; gap: 8px; flex-wrap: wrap; } .pinbar input:first-child { flex: 1 1 220px; max-width: 420px; }
-.wall { position: relative; min-height: max(var(--tall), 62vh); }
-.goalcard { position: absolute; left: calc((100% - 230px) * var(--x)); top: var(--y); width: 230px; min-height: 104px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; text-align: left; background: rgba(255,255,255,.86); color: #222b45; border-radius: 22px; box-shadow: 0 14px 30px -20px rgba(30,40,80,.55); touch-action: none; user-select: none; cursor: grab; transition: box-shadow .2s, scale .2s; }
-.goalcard:hover { scale: 1.02; } .goalcard.lift { z-index: 3; cursor: grabbing; scale: 1.04; box-shadow: 0 28px 42px -20px rgba(30,40,80,.6); }
-.goalcard b { font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; } .goalcard small { font-size: 12px; font-weight: 600; color: #6b7390; min-height: 1.3em; }
-.goalcard.done b { opacity: .5; }
+.gboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+.gcard { display: flex; flex-direction: column; text-align: left; border-radius: 24px; overflow: hidden; background: rgba(255,255,255,.9); color: #222b45; box-shadow: 0 16px 32px -22px rgba(30,40,80,.6); transition: translate .2s, box-shadow .2s; }
+.gcard:hover { translate: 0 -3px; box-shadow: 0 24px 38px -22px rgba(30,40,80,.65); }
+.gcard .pic { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; }
+.pic svg, .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gcard em { position: absolute; right: 10px; top: 10px; padding: 4px 11px; border-radius: 20px; background: rgba(255,255,255,.92); color: #222b45; font: 700 12px/1.4 inherit; font-family: inherit; font-style: normal; }
+.gcard .info { display: flex; flex-direction: column; gap: 7px; padding: 14px 16px 16px; }
+.gcard b { font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; } .gcard small { font-size: 12.5px; font-weight: 600; color: #6b7390; min-height: 1.4em; }
+.gcard .bar { display: block; height: 5px; border-radius: 5px; background: rgba(40,50,95,.1); overflow: hidden; } .gcard .bar i { display: block; height: 100%; border-radius: 5px; background: #e4587e; }
+.gcard.done .pic { filter: saturate(.35); opacity: .65; }
+@media (min-width: 901px) { .gcard.main { grid-column: span 2; grid-row: span 2; } .gcard.main .pic { aspect-ratio: auto; flex: 1; min-height: 240px; } .gcard.main b { font-size: 24px; } .gcard.main .pic > svg, .gcard.main .pic > img { position: absolute; inset: 0; } }
 .shade { position: fixed; inset: 0; z-index: 40; background: rgba(20,26,50,.35); }
 .sheet { position: fixed; z-index: 41; left: 50%; top: 50%; translate: -50% -50%; width: min(440px, calc(100vw - 28px)); max-height: 82vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 28px; background: var(--solid); --ink: #1f2a4d; --soft: #55607f; --well: rgba(40,50,95,.07); --edge: rgba(40,50,95,.14); color: var(--ink); box-shadow: 0 30px 60px -20px rgba(0,0,0,.45); }
 .sheet > * { flex: none; }
+.sheet .pic { aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; }
 .sheet .link { align-self: flex-start; }
 .sheet ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .sheet ul ul { margin: 6px 0 0 24px; }
-@media (max-width: 700px) {
-  .wall { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 0; }
-  .goalcard { position: static; width: auto; min-width: 0; touch-action: manipulation; cursor: pointer; }
-}
+@media (max-width: 600px) { .gboard { grid-template-columns: 1fr 1fr; gap: 12px; } .gcard.main { grid-column: span 2; } .gcard:not(.main) b { font-size: 14px; } .gcard .info { padding: 10px 12px 12px; } }
 
 .node { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .node-t { flex: 1; min-width: 0; font-weight: 600; text-align: left; overflow-wrap: anywhere; }

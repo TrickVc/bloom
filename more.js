@@ -152,7 +152,7 @@
       return `<div class="scores"><svg viewBox="-4 0 208 54" preserveAspectRatio="none" aria-hidden="true">${e.target ? `<line x1="0" x2="200" y1="${50 - (e.target / top) * 46}" y2="${50 - (e.target / top) * 46}"/>` : ''}<polyline points="${vals.map(pt).join(' ')}${vals.length === 1 ? ` 104,${50 - (vals[0] / top) * 46}` : ''}"/></svg>
         <p class="muted">Last ${last}${e.target ? ` · target ${e.target}${last >= e.target ? ', reached' : ''}` : ''}</p></div>`;
     };
-    /* ---------- goal board: one plain card per goal or exam; tap to open, drag to arrange ---------- */
+    /* ---------- goal board: one picture card per goal or exam; tap to open ---------- */
     let adding = '', renaming = '', open = '';
     const kids = id => S.map.filter(g => g.p === id);
     const roots = () => S.map.filter(g => !g.p || !S.map.some(o => o.id === g.p));
@@ -160,6 +160,20 @@
     const focusNext = () => setTimeout(() => (document.querySelector('.sheet [data-form="rename"] input') || document.querySelector('.sheet li form input') || document.querySelector('.sheet form input'))?.focus());
     (S.goals || []).splice(0).forEach(g => S.map.push({ id: `old-${g.t}`, p: '', t: `${g.t} (${g.v}/${g.of})`, done: g.v >= g.of })); // old step counters
     const itemOf = id => S.map.find(g => g.id === id) || S.exams.find(e => e.id === id);
+    const art = o => {
+      if (o.img) return `<img src="${esc(o.img)}" alt="">`;
+      const p = Art.photos, list = [p.hike, p.sea, p.lanterns, p.sunset, p.provence, () => Art.thumb('blossom'), () => Art.thumb('autumn'), () => Art.thumb('lake'), () => Art.thumb('winter')];
+      // Start from a hash of the id, then step past drawings an earlier card already uses.
+      const taken = new Set();
+      for (const other of [...roots(), ...S.exams]) {
+        let n = [...other.id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % list.length;
+        while (taken.has(n)) n = (n + 1) % list.length;
+        if (other.id === o.id) return list[n]();
+        taken.add(n);
+        if (taken.size === list.length) taken.clear();
+      }
+      return list[0]();
+    };
     const btn = (act, id, label, glyph) => `<button class="x" data-act="${act}" data-v="${esc(id)}" aria-label="${esc(label)}">${glyph}</button>`;
     const addForm = (p, hint) => `<form class="node-form" data-form="node" data-p="${esc(p)}"><input name="t" placeholder="${esc(hint)}" aria-label="${esc(hint)}" required maxlength="70"><button class="btn dark">Add</button></form>`;
     const name = g => renaming === g.id ? `<form data-form="rename" data-id="${esc(g.id)}"><input name="t" aria-label="Goal name" required maxlength="70" value="${esc(g.t)}"></form>`
@@ -183,46 +197,43 @@
       if (!o) return '';
       const exam = !!o.topics;
       return `<div class="shade" data-act="pinclose"></div><div class="sheet" role="dialog" aria-label="${esc(o.t)}">
-        <div class="row end">${btn('pinclose', '', 'Close', '×')}</div>
+        <div class="pic">${art(o)}</div>
+        <div class="row between"><div class="row"><button class="link" data-act="pinphoto" data-v="${esc(o.id)}">Change photo</button>${o.img ? `<button class="link" data-act="pinplain" data-v="${esc(o.id)}">Use drawing</button>` : ''}</div>${btn('pinclose', '', 'Close', '×')}</div>
         ${exam ? examBody(o) : goalBody(o)}
         <button class="link" data-act="${exam ? 'delexam' : 'nodedel'}" data-v="${esc(o.id)}">Remove from board</button></div>`;
     };
+    const card2 = (o, main) => {
+      const exam = !!o.topics, over = exam && left(o.d) < 0, pct = exam ? 0 : percent(o);
+      const next = exam ? nextTopic(o)?.n : leaves(o).find(l => !l.done && l.id !== o.id)?.t;
+      const info = exam ? short(o.d) : kids(o.id).length ? `${pct}%` : o.done ? 'done ✓' : '';
+      return `<button class="gcard ${main ? 'main' : ''} ${over || pct === 100 ? 'done' : ''}" data-act="pinopen" data-v="${esc(o.id)}">
+        <span class="pic">${art(o)}${exam && !over ? `<em>${until(o.d)}</em>` : ''}</span>
+        <span class="info"><b>${esc(o.t)}</b>${!exam && kids(o.id).length ? `<i class="bar"><i style="width:${pct}%"></i></i>` : ''}
+        <small>${[info, next && `Next: ${esc(next)}`].filter(Boolean).join(' · ')}</small></span></button>`;
+    };
     const board = () => {
-      const list = [...roots(), ...upcoming(), ...S.exams.filter(e => left(e.d) < 0)];
-      let tall = 0;
-      const cards = list.map((o, i) => {
-        const [x, y] = o.at || [(i % 4) / 3, Math.floor(i / 4) * 124];
-        tall = Math.max(tall, y);
-        const sub = o.topics ? `${short(o.d)} · ${until(o.d)}` : kids(o.id).length ? `${percent(o)}%` : o.done ? 'done ✓' : '';
-        return `<button class="goalcard ${(o.topics ? left(o.d) < 0 : percent(o) === 100) ? 'done' : ''}" data-act="pinopen" data-v="${esc(o.id)}" style="--x:${x};--y:${y}px"><b>${esc(o.t)}</b><small>${sub}</small></button>`;
-      }).join('');
-      return `<form class="pinbar span12" data-form="pin"><input name="t" placeholder="New goal, e.g. ติดคณะแพทย์ รามาฯ" aria-label="Goal" required maxlength="70"><input name="d" type="date" class="date-in" aria-label="Date, if it has one" title="Date, if it has one"><button class="btn dark">Pin</button></form>
-        <div class="wall span12" style="--tall:${tall + 130}px">${cards || '<p class="muted">Pin your first goal.</p>'}</div>${sheet()}`;
+      const goals = roots(), main = goals.find(g => kids(g.id).length); // the goal with steps leads
+      const list = [...(main ? [main] : []), ...goals.filter(g => g !== main), ...upcoming(), ...S.exams.filter(e => left(e.d) < 0)];
+      return `<form class="pinbar span12" data-form="pin"><input name="t" placeholder="New goal, e.g. ติดคณะแพทย์ รามาฯ" aria-label="Goal" required maxlength="70"><input name="d" type="date" class="date-in" aria-label="Date, if it has one" title="Date, if it has one"><button class="btn dark">Add</button></form>
+        <div class="gboard span12">${list.map(o => card2(o, o === main)).join('') || '<p class="muted">Add your first goal.</p>'}</div>${sheet()}`;
     };
 
-    // Drag a card to move it; a tap opens it.
-    let dragged = false;
-    document.addEventListener('pointerdown', e => {
-      const card = e.target.closest('.goalcard');
-      dragged = false;
-      if (!card || e.button || getComputedStyle(card).position !== 'absolute') return;
-      const wall = card.parentElement, from = [card.offsetLeft, card.offsetTop], start = [e.clientX, e.clientY], room = wall.clientWidth - card.offsetWidth;
-      let at2;
-      const move = ev => {
-        const dx = ev.clientX - start[0], dy = ev.clientY - start[1];
-        if (!dragged && Math.hypot(dx, dy) < 6) return;
-        dragged = true;
-        at2 = [Math.round(Math.max(0, Math.min(1, (from[0] + dx) / room)) * 1000) / 1000, Math.round(Math.max(0, from[1] + dy))];
-        card.style.setProperty('--x', at2[0]); card.style.setProperty('--y', `${at2[1]}px`); card.classList.add('lift');
-      };
-      const up = () => {
-        removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-        const o = at2 && itemOf(card.dataset.v);
-        if (o) { o.at = at2; commit(); }
-      };
-      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-    });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && open && document.querySelector('.sheet')) { open = adding = renaming = ''; commit(); } });
+    // Own photo, shrunk so that backups and sync stay small.
+    const choosePhoto = id => {
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' });
+      input.onchange = async () => {
+        try {
+          const bmp = await createImageBitmap(input.files[0]), k = Math.min(1, 640 / Math.max(bmp.width, bmp.height));
+          const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+          c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+          const o = itemOf(id);
+          if (o) { o.img = c.toDataURL('image/jpeg', .72); commit(); }
+        } catch { toast('Could not read that picture.'); }
+      };
+      input.click();
+    };
+
     /* ---------- portfolio evidence ---------- */
     let prefill = '';
     const portfolioCard = () => card('Portfolio log', S.portfolio.length ? `${S.portfolio.length} saved` : 'write it down while you still remember', `
@@ -375,8 +386,10 @@
       gotit: d => { const m = mistake(d.v); m.step++; m.next = ymd(add(now0, GAPS[m.step] || 0)); S.points += 5; },
       again: d => { const m = mistake(d.v); m.step = 0; m.next = ymd(add(now0, GAPS[0])); },
       delmiss: d => drop('mistakes', d.v), allmiss: () => { showAll = !showAll; },
-      pinopen: d => { if (dragged) { dragged = false; return false; } open = d.v; adding = renaming = ''; },
+      pinopen: d => { open = d.v; adding = renaming = ''; },
       pinclose: () => { open = adding = renaming = ''; },
+      pinphoto: d => { choosePhoto(d.v); return false; },
+      pinplain: d => { delete itemOf(d.v).img; },
       lamp: d => { const t = examOf(d.v).topics[d.i]; t.l = (t.l + 1) % 3; },
       delexam: d => {
         if (!confirm('Remove this exam, its topics and scores?')) return false;
