@@ -799,3 +799,10 @@ html[data-look="black"] .sheet { background: #1c1c1e; --ink: #f5f5f7; --soft: #a
 html:not([data-look="white"]):not([data-look="black"]) .home-top { min-height: clamp(300px, 54vh, 520px); align-items: flex-start; align-content: flex-start; }
 @media (max-width: 700px) { html:not([data-look="white"]):not([data-look="black"]) .home-top { min-height: 52svh; flex-direction: column; flex-wrap: nowrap; justify-content: space-between; align-items: stretch; } }
 [data-time="night"]:not([data-look="black"]) body[data-tab="today"] :is(.card, .panel) { background-color: rgba(34,44,104,.72); }
+
+/* calm view: no busy layers (water pattern, train, aurora, light beams), half the lanterns. Flat cards, no grain, no colour washes. */
+#scene :is(.banks, .aurora, .beams, .motes, .shinkansen, [fill="url(#seigaiha)"], circle.sun[fill="none"]) { display: none; }
+#scene .lanterns > g:nth-child(even) { display: none; }
+#scene::after { display: none; }
+.panel, .card { background-image: none; }
+.glass { background-image: none; }
