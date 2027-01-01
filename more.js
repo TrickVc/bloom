@@ -58,21 +58,14 @@
     const x = (act, v, label) => `<button class="x" data-act="${act}" data-v="${esc(v)}" aria-label="Delete ${esc(label)}">×</button>`;
 
     /* ---------- focus by subject ---------- */
-    let sub = '', len = 25;
     const monday = () => add(now0, -((now0.getDay() + 6) % 7));
     const thisWeek = d => d >= ymd(monday()) && d <= ymd(add(monday(), 6));
     const bySubject = () => Object.entries(S.focusLog.filter(f => thisWeek(f.d)).reduce((a, f) => { a[f.sub || 'Other'] = (a[f.sub || 'Other'] || 0) + f.m; return a; }, {})).sort((a, b) => b[1] - a[1]);
     const dur = n => { const m = Math.round(n); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`; };
-    const focusExtras = running => `<div class="row fx"><input id="sub" list="subjects" placeholder="Subject" aria-label="Subject" maxlength="24" value="${esc(running?.sub ?? sub)}" ${running ? 'disabled' : ''}>${datalist()}
-        <div class="vseg">${[25, 50, 90].map(m => `<button class="${len === m ? 'on' : ''}" data-act="len" data-v="${m}" ${running ? 'disabled' : ''}>${m}m</button>`).join('')}</div></div>`;
-    const subjectBars = () => {
-      const list = bySubject(), top = list[0]?.[1] || 1;
-      return list.length ? `<div class="subs"><p class="muted">Focused this week</p>${list.slice(0, 6).map(([n, m]) => `<div class="sub-bar"><span>${esc(n)}</span><i><b style="width:${(m / top) * 100}%"></b></i><span>${dur(m)}</span></div>`).join('')}</div>` : '';
-    };
-
     /* ---------- study tab: one stopwatch per subject ---------- */
-    S.subjects ||= [['Physics', '#d97a78'], ['Biology', '#5fae55'], ['Chemistry', '#6a3fb5'], ['Math', '#f2b85c'], ['English', '#4a90e8'], ['UCAT', '#9d8a80']].map(([n, c]) => ({ n, c }));
-    const SPARE = ['#e4587e', '#2fa39a', '#7a63d8', '#c98a2b', '#5c7fd0'];
+    S.subjects ||= [];
+    if (!S.ownSubjects) { if (S.subjects.map(x => x.n).join() === 'Physics,Biology,Chemistry,Math,English,UCAT') S.subjects = []; S.ownSubjects = true; ctx.save(); }
+    const SPARE = ['#d97a78', '#5fae55', '#f2b85c', '#4a90e8', '#7a63d8', '#2fa39a', '#e4587e', '#9d8a80'];
     let editSubs = false;
     const running = () => (S.study ? Math.min(6 * 3600, Math.round((Date.now() - S.study.start) / 1000)) : 0);
     const secs = (day, name) => Math.round(S.focusLog.filter(f => f.d === day && (name === undefined || f.sub === name)).reduce((a, f) => a + f.m * 60, 0))
@@ -96,12 +89,13 @@
       return `<div class="study-top">${exam ? `<span class="glass dday">D-${left(exam.d)} · ${esc(exam.t)}</span>` : ''}
           <strong id="stotal">${clock(secs(day))}</strong><p class="muted">${on ? `Studying ${esc(on)}${S.block.study === false ? '' : ' · distractions blocked'}` : 'Studied today'}${week >= 60 ? ` · ${dur(week / 60)} this week` : ''}</p></div>
         <div class="grid">
-        ${card('Subjects', 'press play', `<ul class="list">${S.subjects.map((x, i) => `<li class="subj ${on === x.n ? 'on' : ''}">
+        ${card('Subjects', S.subjects.length ? 'press play' : 'add the ones you study', `<ul class="list">${S.subjects.map((x, i) => `<li class="subj ${on === x.n ? 'on' : ''}">
               <button class="play" style="--c:${esc(x.c)}" data-act="${on === x.n ? 'studystop' : 'study'}" data-v="${esc(x.n)}" aria-label="${on === x.n ? 'Stop' : 'Start'} ${esc(x.n)}">${on === x.n ? I('<path d="M9 6v12M15 6v12"/>') : I('<path d="M8 5l11 7-11 7z"/>')}</button>
               <span>${esc(x.n)}</span><b data-sub="${esc(x.n)}">${clock(secs(day, x.n))}</b>
               ${editSubs ? `<button class="x" data-act="delsub" data-i="${i}" aria-label="Delete ${esc(x.n)}">×</button>` : ''}</li>`).join('')}</ul>
-          ${editSubs ? `<form class="row" data-form="subject"><input name="n" placeholder="New subject" aria-label="New subject" required maxlength="24"><button class="btn dark">Add</button></form>
-            <label class="check-row"><input type="checkbox" data-studyblock ${S.block.study === false ? '' : 'checked'}> Block distractions while studying</label>` : ''}
+          ${editSubs || !S.subjects.length ? `<form class="row" data-form="subject"><input name="n" placeholder="New subject" aria-label="New subject" required maxlength="24"><button class="btn dark">Add</button></form>
+            <label class="check-row"><input type="checkbox" data-studyblock ${S.block.study === false ? '' : 'checked'}> Block distractions while studying</label>${ctx.blockList()}` : ''}
+          ${S.subjects.length ? '' : '<p class="muted">Add a subject, then press play to time it.</p>'}
           <button class="link" data-act="editsubs">${editSubs ? 'Done' : 'Edit'}</button>`, 'span5')}
         ${ctx.homework()}</div>
         <button class="link miss-toggle" data-act="showmiss">${showMiss ? 'Hide mistake log' : `Mistake log${due ? ` · ${due} to review` : ''}`}</button>
@@ -288,7 +282,6 @@
     document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); capture(); } });
     document.addEventListener('input', e => {
       const t = e.target;
-      if (t.id === 'sub') sub = t.value;
       if (t.dataset.studyblock !== undefined) { S.block.study = t.checked; ctx.save(); }
       if (t.dataset.week) { (S.weekly[t.dataset.k] ||= {})[t.dataset.week] = t.value; ctx.save(); }
     });
@@ -296,8 +289,7 @@
 
     const acts = {
       capture: () => { capture(); return false; },
-      len: d => { len = +d.v; },
-      study: d => { endStudy(); S.timer = null; S.study = { sub: d.v, start: Date.now() }; if (S.block.study !== false) ctx.block(true); },
+      study: d => { endStudy(); delete S.timer; S.study = { sub: d.v, start: Date.now() }; if (S.block.study !== false) ctx.block(true); },
       studystop: () => { endStudy(); ctx.block(false); },
       showmiss: () => { showMiss = !showMiss; },
       editsubs: () => { editSubs = !editSubs; },
@@ -340,9 +332,8 @@
     };
 
     return {
-      acts, forms, studyView, focusExtras, subjectBars, mistakeCard, examCards, portfolioCard, weekCard, backupCard,
-      length: () => len, subject: () => sub.trim(),
-      logFocus: t => S.focusLog.push({ d: ymd(new Date(t.start)), m: Math.round((t.end - t.start) / 60000), sub: t.sub || '' }),
+      acts, forms, studyView, mistakeCard, examCards, portfolioCard, weekCard, backupCard,
+      studied: () => clock(secs(ymd(new Date()))),
       dayItems: () => {
         const e = upcoming()[0], due = dueMistakes().length, t = e && nextTopic(e);
         return `${e ? `<li><button class="link" data-act="home" data-go="Goals">🎯 ${esc(e.t)}${t ? ` · next: ${esc(t.n)}` : ''}</button><span class="due ${left(e.d) <= 7 ? 'soon' : ''}">${until(e.d)}</span></li>` : ''}

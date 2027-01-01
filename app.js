@@ -195,31 +195,37 @@
     Study: { html: () => X.studyView() },
     Today: {
       html() {
-        const h = now.getHours();
+        const h = now.getHours(), day = new Date();
         const hello = { dawn: 'Good morning', day: h < 12 ? 'Good morning' : 'Good afternoon', dusk: 'Good evening', night: 'Good night' }[time()];
-        const done = doneCount(), all = S.habits.length;
-        const list = S.habits.map((x, i) => ({ ...x, i })).filter(x => filter === 'All' || (filter === 'Done') === x.on);
-        return `<div class="hero">
-          <div><p class="jp" lang="ja">${{ 'Good morning': 'おはようございます', 'Good afternoon': 'こんにちは', 'Good evening': 'こんばんは', 'Good night': 'おやすみなさい' }[hello]}</p><p class="date">${fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}<i></i><time id="clock">${now.toTimeString().slice(0, 5)}</time></p>
-            <h1>${hello},<br>${esc(S.name)}</h1><p class="word">My word for 2027 is <em>${esc(S.word)}</em></p></div>
-          <div class="hero-right">
-            <div class="chips"><span class="glass chip"><span class="flame"></span><b>${streak()}</b> day streak</span><span class="glass chip"><span class="coin"></span><b>${S.points.toLocaleString('en-US')}</b> points<span class="lvl">level ${Math.floor(S.points / 900) + 1}</span></span></div>
-            <div class="glass toolbar"><span class="ring" style="--p:${all ? done / all : 0}">${done}</span><span><b>${done} of ${all}</b> in bloom</span><hr>
-              ${TIMES.map(t => `<button class="round ${time() === t ? 'on' : ''}" data-act="time" data-v="${t}" aria-label="${t}" aria-pressed="${time() === t}">${ICON[t]}</button>`).join('')}<hr>
-              <button class="scene-btn" data-act="peek"><span class="thumb">${Art.thumb('auto')}</span>Scene</button></div>
-          </div></div>
-        <section class="glass panel">
-          <header><h2>Today's habits</h2><span>every tick, one more sakura <b>${done} of ${all} done</b></span></header>
-          <div class="row between"><div class="seg">${['All', 'To do', 'Done'].map(f => `<button class="${filter === f ? 'on' : ''}" data-act="filter" data-v="${f}">${f}</button>`).join('')}</div>
-            <button class="btn" data-act="edit">${editing ? 'Finish editing' : 'Edit'}</button></div>
-          <div class="habits">${list.map(x => `<article class="habit ${x.c} ${x.on ? 'done' : ''}">
-              <button class="hit" data-act="habit" data-i="${x.i}" aria-pressed="${x.on}" aria-label="${esc(x.t)}"></button>
-              <span class="emoji">${x.e}</span><span class="tick">${editing ? '' : I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</span>
-              ${editing ? `<button class="x" data-act="delhabit" data-i="${x.i}" aria-label="Delete ${esc(x.t)}">×</button>` : ''}
-              <h3>${esc(x.t)}</h3>
-              <footer><span><span class="flame"></span>${x.n} days</span><span class="dots">${Array.from({ length: 7 }, (_, d) => `<i class="${d >= 7 - x.n - (x.on ? 0 : 1) && (d < 6 || x.on) ? 'f' : ''}"></i>`).join('')}</span></footer></article>`).join('') || `<p class="empty">Nothing here. ${filter === 'To do' ? 'Everything is ticked, enjoy the view.' : 'Tick a habit and it shows up here.'}</p>`}</div>
-          ${editing ? '<form class="row add" data-form="habit"><input name="t" placeholder="New habit, e.g. Practise piano" required maxlength="40"><button class="btn dark">Add habit</button></form>' : ''}
-        </section>${dayCards()}${new Date().getDay() === 0 ? `<div class="grid today-more">${X.weekCard()}</div>` : ''}`;
+        const open = allHomework().filter(x => !S.hwDone[x.id] && x.group !== 'check');
+        const due = [...open.filter(x => x.d && daysLeft(x.d) < 0), ...open.filter(x => x.d && daysLeft(x.d) >= 0), ...open.filter(x => !x.d)];
+        const plans = [...plansOn(day).filter(p => !p.s), ...plansOn(day).filter(p => p.s).sort((x, y) => x.s.localeCompare(y.s))];
+        const comp = (BRAIN.events || []).filter(x => S.approved[x.id] && x.d && daysLeft(x.d) >= 0).sort(byDate)[0];
+        const feel = S.mood[moodKey(day)], done = doneCount(), tick = I('<path d="M5 12.500l4.500 4.500L19 7.500"/>');
+        return `<div class="home-top">
+            <div><p class="jp" lang="ja">${{ 'Good morning': 'おはようございます', 'Good afternoon': 'こんにちは', 'Good evening': 'こんばんは', 'Good night': 'おやすみなさい' }[hello]}</p>
+              <h1>${hello}, ${esc(S.name)}</h1><p class="date">${fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })} · <time id="clock">${day.toTimeString().slice(0, 5)}</time></p></div>
+            <button class="glass go-study" data-act="home" data-go="Study">${I('<path d="M8 5l11 7-11 7z"/>')}<span><b>${S.study ? `Studying ${esc(S.study.sub)}` : 'Start studying'}</b><small>${X.studied()} today · ${streak()} day streak</small></span></button>
+          </div>
+        <div class="glance">
+          <button class="glass" data-act="water"><small>💧 Water</small><b>${S.water}<i>/8</i></b><small>tap to add</small></button>
+          <button class="glass" data-act="home" data-go="Health"><small>🌙 Sleep</small><b>${S.sleep ? hm(S.sleep) : '–'}</b><small>${S.workouts.length}/3 workouts</small></button>
+          <button class="glass" data-act="home" data-go="Finances"><small>💴 Spent today</small><b>${money(S.tx.filter(x => x.d === ymd(day)).reduce((n, x) => n + x.a, 0))}</b><small>${money(S.saved)} saved</small></button>
+          <button class="glass" data-act="home" data-go="Events"><small>🏆 Next event</small><b>${comp ? (daysLeft(comp.d) === 0 ? 'Today' : `${daysLeft(comp.d)}d`) : '–'}</b><small>${comp ? esc(comp.title) : 'approve one in Events'}</small></button>
+        </div>
+        <div class="grid">
+          ${card('Due next', `${open.length} homework`, `<ul class="list">${due.slice(0, 4).map(x => `<li class="hw"><button class="check" data-act="hw" data-v="${esc(x.id)}" aria-pressed="false" aria-label="Done: ${esc(x.title)}">${tick}</button><span>${esc(x.title)}</span>${badge(daysLeft(x.d))}</li>`).join('') || '<li class="empty">Nothing due.</li>'}
+              ${X.dayItems()}</ul>
+            ${due.length > 4 ? `<button class="link" data-act="home" data-go="Study">${due.length - 4} more</button>` : ''}`, 'span7')}
+          ${card('Today', plans.length ? `${plans.length} planned` : 'free day', `<ul class="list">${plans.map(p => `<li><button class="link" data-act="calopen" data-k="${p.k}" data-i="${p.i}"><b>${p.s || 'all day'}</b> ${esc(p.t)}</button></li>`).join('')}
+              ${S.todos.map((x, i) => `<li class="hw ${x.done ? 'done' : ''}"><button class="check" data-act="todo" data-i="${i}" aria-pressed="${x.done}" aria-label="Done: ${esc(x.t)}">${tick}</button><span>${esc(x.t)}</span><button class="x" data-act="deltodo" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button></li>`).join('')}</ul>
+            <form class="row" data-form="todo"><input name="t" placeholder="Add a task" aria-label="Add a task" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span5')}
+          ${card('Habits', `${done} of ${S.habits.length}`, `<div class="hchips">${S.habits.map((x, i) => `<span><button class="hchip ${x.on ? 'on' : ''}" data-act="habit" data-i="${i}" aria-pressed="${x.on}">${x.e} ${esc(x.t)}</button>${editing ? `<button class="x" data-act="delhabit" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button>` : ''}</span>`).join('')}</div>
+            ${editing ? '<form class="row add" data-form="habit"><input name="t" placeholder="New habit" aria-label="New habit" required maxlength="40"><button class="btn dark">Add</button></form>' : ''}
+            <div class="home-foot"><div class="feel" role="group" aria-label="How do you feel?">${MOODS.map(([n, e], i) => `<button class="${feel === i + 1 ? 'on' : ''}" data-act="feel" data-v="${i + 1}" aria-pressed="${feel === i + 1}" aria-label="${n}" title="${n}">${e}</button>`).join('')}</div>
+              <input data-note="${iso(day)}" placeholder="On your mind" aria-label="On your mind" value="${esc(S.notes[iso(day)] || '')}">
+              <button class="link" data-act="edit">${editing ? 'Done' : 'Edit habits'}</button></div>`, 'span12')}
+        </div>${day.getDay() === 0 ? `<div class="grid">${X.weekCard()}</div>` : ''}`;
       },
     },
 
@@ -323,10 +329,9 @@
   /* ---------- one day, everything together ---------- */
   const MOODS = [['Great', '😄'], ['Good', '🙂'], ['Okay', '😐'], ['Hard', '😣']];
   const moodKey = d => `${d.getFullYear() === 2027 ? '' : d.getFullYear() + '-'}${d.getMonth() + 1}-${d.getDate()}`; // same keys as Year in dots
-  const MODES = { focus: ['Focus', 25], rest: ['Break', 5], breathe: ['Breathe', 1] };
-  let mode = 'focus', task = '', blockOpen = false, blocker = false;
+  let blockOpen = false, blocker = false;
   // The Focus Blocker extension (focus-blocker/) listens for this; a web page cannot block anything by itself.
-  const pushBlock = () => window.postMessage({ source: 'bloom', until: S.study ? S.study.start + 108e5 : S.timer?.kind === 'focus' ? S.timer.end : 0, sites: S.block.sites, apps: S.block.apps }, '*');
+  const pushBlock = () => window.postMessage({ source: 'bloom', until: S.study ? S.study.start + 108e5 : 0, sites: S.block.sites, apps: S.block.apps }, '*');
   addEventListener('message', e => {
     if (e.source !== window || e.data?.source !== 'bloom-blocker') return;
     const first = !blocker; blocker = true; pushBlock();
@@ -337,44 +342,17 @@
   // Safari has no such extension: the Bloom Focus app (focus-blocker/) is opened by link instead.
   const macSafari = /^Apple/.test(navigator.vendor) && /Macintosh/.test(navigator.userAgent) && !navigator.maxTouchPoints;
   const clean = (text, re) => text.split('\n').map(x => x.trim().toLowerCase().replace(re, '')).filter(Boolean).join(',');
-  const safariBlock = (on, seconds) => {
+  const safariBlock = on => {
     if (!macSafari || S.block.mac === false) return;
-    const q = new URLSearchParams({ sec: seconds || Math.round((S.timer?.end - Date.now()) / 1000) || 0, sites: clean(S.block.sites, /^https?:\/\/|^www\.|\/.*$/g), apps: clean(S.block.apps, /,/g) });
+    const q = new URLSearchParams({ sec: 10800, sites: clean(S.block.sites, /^https?:\/\/|^www\.|\/.*$/g), apps: clean(S.block.apps, /,/g) });
     location.href = on ? `bloomfocus://start?${q.toString().replace(/\+/g, '%20')}` : 'bloomfocus://stop';
   };
 
-  const blockList = () => `<details class="blocklist" ${blockOpen ? 'open' : ''}><summary>Block while focusing · ${macSafari ? (S.block.mac === false ? 'off' : 'on') : blocker ? 'blocker on' : 'blocker not installed'}</summary>
+  const blockList = () => `<details class="blocklist" ${blockOpen ? 'open' : ''}><summary>Block while studying · ${macSafari ? (S.block.mac === false ? 'off' : 'on') : blocker ? 'blocker on' : 'blocker not installed'}</summary>
       ${macSafari ? `<label class="check-row"><input type="checkbox" data-mac ${S.block.mac === false ? '' : 'checked'}> Block with the Bloom Focus app on this Mac</label>` : ''}
       <label>Sites and domains, one per line<textarea data-block="sites" rows="3" placeholder="youtube.com">${esc(S.block.sites)}</textarea></label>
       <label>Mac apps, one per line<textarea data-block="apps" rows="2" placeholder="Discord">${esc(S.block.apps)}</textarea></label>
       ${blocker || macSafari ? '' : '<p class="muted">On the Mac, load the folder focus-blocker into Chrome. On iPhone, use Screen Time.</p>'}</details>`;
-  const minutes = () => (mode === 'focus' ? X.length() : MODES[mode][1]);
-  const left = () => { const s = S.timer ? Math.max(0, Math.round((S.timer.end - Date.now()) / 1000)) : minutes() * 60; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-
-  function dayCards() {
-    const day = new Date(), timed = plansOn(day).filter(p => p.s).sort((x, y) => x.s.localeCompare(y.s));
-    const open = allHomework().filter(h => !S.hwDone[h.id] && h.group !== 'check');
-    const due = [...open.filter(h => h.d && daysLeft(h.d) >= 0).sort(byDate), ...open.filter(h => h.d && daysLeft(h.d) < 0).sort(byDate).reverse()].slice(0, 3);
-    const comp = (BRAIN.events || []).filter(x => S.approved[x.id] && x.d && daysLeft(x.d) >= 0).sort(byDate)[0];
-    const running = S.timer, kind = running ? running.kind : mode;
-    return `<div class="grid today-more">
-      ${card('Your day', 'calendar, homework, events', `<ul class="list">
-          ${timed.map(p => `<li><button class="link" data-act="calopen" data-k="${p.k}" data-i="${p.i}"><b>${p.s}</b> ${esc(p.t)}</button></li>`).join('')}
-          ${plansOn(day).filter(p => !p.s).map(p => `<li><button class="link" data-act="calopen" data-k="${p.k}" data-i="${p.i}"><b>all day</b> ${esc(p.t)}</button></li>`).join('')}
-          ${due.map(h => `<li class="hw"><button class="check" data-act="hw" data-v="${esc(h.id)}" aria-pressed="false" aria-label="Done: ${esc(h.title)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button><span>${esc(h.title)}</span>${badge(daysLeft(h.d))}</li>`).join('')}
-          ${comp ? `<li><span>🏆 ${esc(comp.title)}</span>${badge(daysLeft(comp.d))}</li>` : ''}
-          ${X.dayItems()}
-        </ul><button class="btn dark" data-act="calnew" data-v="${ymd(day)}">+ Add</button>`, 'span6')}
-      ${card('Focus', 'timer', `<div class="vseg">${Object.entries(MODES).map(([k, [n]]) => `<button class="${kind === k ? 'on' : ''}" data-act="mode" data-v="${k}" ${running ? 'disabled' : ''}>${n}</button>`).join('')}</div>
-          <div class="timer ${kind} ${running ? 'run' : ''}"><i></i><strong id="tleft">${left()}</strong></div>
-          ${kind === 'focus' ? `<select id="task" aria-label="What are you working on?" ${running ? 'disabled' : ''}><option value="">Just focusing</option>${open.map(h => `<option ${(running?.label || task) === h.title ? 'selected' : ''}>${esc(h.title)}</option>`).join('')}</select>${X.focusExtras(running)}` : `<p class="muted">${kind === 'breathe' ? 'In as the circle grows, out as it shrinks.' : 'Stretch, drink some water.'}</p>`}
-          <button class="btn dark" data-act="${running ? 'stop' : 'start'}">${running ? 'Stop' : 'Start'}</button>${kind === 'focus' ? X.subjectBars() + blockList() : ''}`, 'span6')}
-      ${card('To-do', `${S.todos.filter(x => !x.done).length} left`, `<ul class="list">${S.todos.map((x, i) => `<li class="hw ${x.done ? 'done' : ''}"><button class="check" data-act="todo" data-i="${i}" aria-pressed="${x.done}" aria-label="Done: ${esc(x.t)}">${I('<path d="M5 12.500l4.500 4.500L19 7.500"/>')}</button><span>${esc(x.t)}</span><button class="x" data-act="deltodo" data-i="${i}" aria-label="Delete ${esc(x.t)}">×</button></li>`).join('') || '<li class="empty">Nothing to do yet.</li>'}</ul>
-          <form class="row" data-form="todo"><input name="t" placeholder="Add a task" aria-label="Add a task" required maxlength="80"><button class="btn dark">Add</button></form>`, 'span6')}
-      ${card('How do you feel?', 'fills Year in dots', `<div class="moods">${MOODS.map(([n, e], i) => `<button class="${S.mood[moodKey(day)] === i + 1 ? 'on' : ''}" data-act="feel" data-v="${i + 1}" aria-pressed="${S.mood[moodKey(day)] === i + 1}"><span>${e}</span>${n}</button>`).join('')}</div>
-          <textarea data-note="${iso(day)}" aria-label="On your mind" placeholder="On your mind" rows="3">${esc(S.notes[iso(day)] || '')}</textarea>`, 'span6')}</div>`;
-  }
-
   // What else happened that day, shown under the calendar's Day view.
   function dayLog(d) {
     const now = keyOf(d) === keyOf(today), [sleep, water, habits] = now ? [S.sleep, S.water, doneCount()] : S.history[keyOf(d)] || [];
@@ -383,23 +361,6 @@
     const bits = [habits != null && `🌸 ${habits} habits`, water ? `💧 ${water} glasses` : '', sleep ? `🌙 ${hm(sleep)} sleep` : '', m && `${m[1]} ${m[0]}`, spent && `💴 ${money(spent)} spent`].filter(Boolean);
     return bits.length || note ? `<p class="daylog">${bits.map(b => `<span>${b}</span>`).join('')}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}` : '';
   }
-
-  function finishTimer() {
-    const t = S.timer; S.timer = null;
-    if (t.kind === 'focus') {
-      S.points += 10;
-      X.logFocus(t);
-      const a = new Date(t.start), b = new Date(t.end), s = clockOf(a.getHours() * 60 + a.getMinutes());
-      (S.events[keyOf(a)] ||= []).push({ t: `Focus: ${t.label || t.sub || 'study'}`.slice(0, 60), s, e: keyOf(a) === keyOf(b) ? clockOf(b.getHours() * 60 + b.getMinutes()) : '23:59', c: 'wisteria' });
-    }
-    commit(); pushBlock();
-    toast(t.kind === 'focus' ? 'Focus done. +10 points, saved to your calendar.' : 'Time is up.');
-  }
-  setInterval(() => {
-    if (!S.timer) return;
-    if (Date.now() >= S.timer.end) return finishTimer();
-    const el = $('#tleft'); if (el) el.textContent = left();
-  }, 1000);
 
   /* ---------- calendar ---------- */
   // A plan is a string (all day) or { t, s: '15:00', e: '16:00', c: colour }.
@@ -616,9 +577,6 @@
       (S.events[keyOf(d)] ||= []).push({ t: `${kind} ${mins} min`, s: clockOf(Math.max(0, end - mins)), e: clockOf(end), c: 'matcha' });
     },
     feel: d => { const k = moodKey(new Date()); S.mood[k] = S.mood[k] === +d.v ? 0 : +d.v; },
-    mode: d => { mode = d.v; },
-    start: () => { const start = Date.now(); S.timer = { kind: mode, start, end: start + minutes() * 60000, label: mode === 'focus' ? task : '', sub: mode === 'focus' ? X.subject() : '' }; pushBlock(); if (mode === 'focus') safariBlock(true); },
-    stop: () => { const was = S.timer?.kind; S.timer = null; pushBlock(); if (was === 'focus') safariBlock(false); },
     todo: d => { S.todos[d.i].done = !S.todos[d.i].done; }, deltodo: d => { S.todos.splice(d.i, 1); },
     deltx: d => { const [x] = S.tx.splice(d.i, 1); if (x.c != null) S.budget[x.c][1] = Math.max(0, S.budget[x.c][1] - x.a); },
     delwork: d => S.workouts.splice(d.i, 1),
@@ -640,7 +598,8 @@
     S, esc, card, money, toast, commit, save, I, allHomework,
     competitions: () => BRAIN.events || [],
     homework: homeworkCard,
-    block: on => { pushBlock(); safariBlock(on, on ? 10800 : 0); },
+    block: on => { pushBlock(); safariBlock(on); },
+    blockList,
     open: (page, date) => { if (date && page === 'Calendar') { const [y, m, d] = date.split('-').map(Number); cur = new Date(y, m - 1, d); S.calView = 'day'; save(); } go(page); },
   });
   Object.assign(Act, X.acts);
@@ -684,7 +643,6 @@
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'find') { query = t.value; $('#events').innerHTML = eventCards(); return; }
-    if (t.id === 'task') { task = t.value; return; }
     if (t.dataset.block) { S.block[t.dataset.block] = t.value; save(); pushBlock(); return; }
     if (t.dataset.note) S.notes[t.dataset.note] = t.value;
     else if (t.dataset.reset) (S.reset[mk()] ||= {})[t.dataset.reset] = t.value;
