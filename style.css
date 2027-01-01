@@ -776,3 +776,6 @@ form[data-form="stodo"] select { min-height: 40px; padding: 0 12px; border-radiu
 .hday { aspect-ratio: 1; border-radius: 10px; background: var(--well); border: 1px solid var(--edge); } .hday.on { background: #7fbf73; border-color: transparent; }
 @media (max-width: 700px) { .hgrid { grid-template-columns: repeat(7, 1fr) 24px 34px; gap: 5px; } .hgrid > span:first-child { display: none; } .hname { grid-column: 1 / -1; margin-top: 8px; } }
 @media (max-width: 900px) { #tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } #tabs button { grid-row: auto; padding-inline: 0; min-width: 0; font-size: 10.5px; } #tabs button.extra { grid-column: span 2; } body:not(.more-open) #tabs button.extra { display: none; } }
+
+.budedit { display: grid; grid-template-columns: 1fr 112px; gap: 10px; }
+.budedit input { min-width: 0; font-size: 16px; padding: 9px 14px; background: var(--well); }

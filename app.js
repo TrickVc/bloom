@@ -314,7 +314,10 @@
                 <svg class="pig" viewBox="0 0 120 90"><path d="M22 22l4-18 18 12zM98 22L90 6 76 18z" fill="#f6b8c4"/><ellipse cx="60" cy="48" rx="46" ry="34" fill="#fbe3ea" stroke="#eea3b5" stroke-width="2.5"/><path d="M15 52a46 34 0 0 0 90 0z" fill="#ffe08f"/><path d="M36 76v10M50 80v8M72 80v8M86 74v12" stroke="#f6b8c4" stroke-width="9" stroke-linecap="round"/><path d="M48 18h24" stroke="#c9798c" stroke-width="4" stroke-linecap="round"/><circle cx="84" cy="36" r="3.500" fill="#24304f"/><ellipse cx="103" cy="49" rx="11" ry="9" fill="#f6b8c4"/><path d="M100 49h.01M107 49h.01" stroke="#a35468" stroke-width="3" stroke-linecap="round"/></svg></div>
               <form class="row" data-form="income"><input name="t" placeholder="Income, e.g. allowance" required maxlength="30"><input name="a" type="number" min="1" placeholder="${esc(S.currency)}" required class="narrow"><button class="btn">Add</button></form>
               <ul class="list">${S.income.map(([t, a], i) => `<li><span>${esc(t)}</span><b class="dotfont">${money(a)}</b><button class="x" data-act="delincome" data-i="${i}" aria-label="Delete">×</button></li>`).join('')}</ul>`, 'span8')}
-          ${card('Budget', 'tap a category, then add what you spent', `${S.budget.map(([t, v, max], i) => `<button class="bud ${cat === i ? 'on' : ''}" data-act="cat" data-i="${i}"><span>${t}</span><span class="bar"><i class="${v > max ? 'over' : ''}" style="width:${Math.min(1, v / max) * 100}%"></i></span><span>${money(v)} / ${max}</span></button>`).join('')}
+          ${card('Budget', budEdit ? 'change a name or monthly limit' : 'tap a category, then add what you spent', `${budEdit
+              ? `${S.budget.map(([t, , max], i) => `<div class="budedit"><input data-bud="${i}" data-f="0" value="${esc(t)}" maxlength="18" aria-label="Category name"><input data-bud="${i}" data-f="2" type="number" min="0" value="${max}" aria-label="Limit for ${esc(t)}"></div>`).join('')}<button class="link" data-act="budadd">+ Add category</button>`
+              : S.budget.map(([t, v, max], i) => `<button class="bud ${cat === i ? 'on' : ''}" data-act="cat" data-i="${i}"><span>${esc(t)}</span><span class="bar"><i class="${v > max ? 'over' : ''}" style="width:${Math.min(1, v / (max || 1)) * 100}%"></i></span><span>${money(v)} / ${max}</span></button>`).join('')}
+              <button class="link" data-act="budedit">${budEdit ? 'Done' : 'Edit budget'}</button>
               <form class="row" data-form="spend"><input name="t" placeholder="What for?" aria-label="What for" maxlength="40"><input name="a" type="number" min="1" placeholder="${esc(S.currency)} ${S.budget[cat][0]}" aria-label="Amount" required class="narrow"><button class="btn dark">Add</button></form>
               <ul class="list">${S.tx.slice(0, 12).map((x, i) => `<li><span>${esc(x.t)} <small class="muted">${esc(S.budget[x.c]?.[0] || '')} · ${fmt(new Date(x.d + 'T00:00:00'), { day: 'numeric', month: 'short' })}</small></span><b class="dotfont">${money(x.a)}</b><button class="x" data-act="deltx" data-i="${i}" aria-label="Delete">×</button></li>`).join('')}</ul>`, 'span8')}
           ${card('No-spend days', `${S.nospend.filter(k => k.startsWith(mk() + '-')).length} this month`, `<div class="days">${Array.from({ length: n }, (_, i) => `<button class="${S.nospend.includes(`${mk()}-${i + 1}`) ? 'on' : ''}" data-act="nospend" data-v="${mk()}-${i + 1}">${i + 1}</button>`).join('')}</div>`, 'span4')}</div>`;
@@ -570,6 +573,7 @@
   });
 
   /* ---------- actions ---------- */
+  let budEdit = false;
   const Act = {
     habit(d, el) {
       if (editing) return;
@@ -608,7 +612,7 @@
     goal: d => { const g = S.goals[d.i]; g.v = Math.max(0, Math.min(g.of, g.v + +d.v)); }, delgoal: d => S.goals.splice(d.i, 1),
     coin: d => { S.saved += +d.v; setTimeout(() => $('.jar')?.classList.add('drop')); },
     takeout: () => { const a = +prompt(`How much to take out? You have ${S.currency}${S.saved.toLocaleString('en-US')}.`); if (a > 0) S.saved = Math.max(0, S.saved - a); },
-    delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; },
+    delincome: d => S.income.splice(d.i, 1), cat: d => { cat = +d.i; }, budedit: () => { budEdit = !budEdit; }, budadd: () => { S.budget.push(['New', 0, 100]); },
     nospend: d => { const i = S.nospend.indexOf(d.v); i < 0 ? S.nospend.push(d.v) : S.nospend.splice(i, 1); },
     morehw: () => { moreHw = !moreHw; },
     home: d => { go(d.go || 'Today'); return false; },
@@ -688,6 +692,7 @@
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'find') { query = t.value; $('#events').innerHTML = eventCards(); return; }
+    if (t.dataset.bud !== undefined) { S.budget[t.dataset.bud][t.dataset.f] = t.dataset.f === '2' ? Math.max(0, +t.value || 0) : t.value; save(); return; }
     if (t.dataset.block) { S.block[t.dataset.block] = t.value; save(); pushBlock(); return; }
     if (t.dataset.note) S.notes[t.dataset.note] = t.value;
     else if (t.dataset.reset) (S.reset[mk()] ||= {})[t.dataset.reset] = t.value;

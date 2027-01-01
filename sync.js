@@ -17,7 +17,12 @@
     if (same(mine, base)) return theirs;
     if (same(theirs, base)) return mine;
     const key = path[path.length - 1];
-    if (path.length === 1 && key === 'budget') return mine.map((b, i) => [b[0], Math.max(0, merge(base?.[i]?.[1] ?? 0, b[1], theirs[i]?.[1] ?? b[1], ['points'])), b[2]]);
+    if (path.length === 1 && key === 'budget') { // names and limits come from whoever edited them; spending from both adds up
+      const shape = l => (l || []).map(b => [b[0], b[2]]);
+      const lead = same(shape(mine), shape(base)) ? theirs : mine;
+      const find = (list, b, i) => list?.find(x => x[0] === b[0]) ?? (list?.length === lead.length ? list[i] : undefined);
+      return lead.map((b, i) => { const was = find(base, b, i)?.[1] ?? 0; return [b[0], Math.max(0, merge(was, find(mine, b, i)?.[1] ?? was, find(theirs, b, i)?.[1] ?? was, ['points'])), b[2]]; });
+    }
     if (path[0] === 'history') return plain(mine) ? mergeMap(base, mine, theirs, path) : mine;
     if (Array.isArray(mine) && Array.isArray(theirs)) {
       const b = keyed(base), m = keyed(mine), t = keyed(theirs), out = [];
